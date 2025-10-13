@@ -113,6 +113,35 @@ DEFINITIONS = [
         checksum_validator=None,
     ),
     TrackingNumberDefinition(
+        courier=Courier(code="dhl", name="DHL"),
+        product=Product(name="DHL E-Commerce (30)"),
+        number_regex=re.compile(
+            "\\s*(?P<RoutingApplicationId>4\\s*2\\s*0\\s*)(?P<DestinationZip>([0-9]\\s*){5})(?!\\s*9\\s*[1-5]\\b)(?P<SerialNumber>(?P<ServiceType>(9[2-5]\\s*))(?P<ShipperId>([0-9]\\s*){9})(?P<PackageId>([0-9]\\s*){10}))(?P<CheckDigit>[0-9]\\s*)",
+        ),
+        tracking_url_template="https://ecommerceportal.dhl.com/track?trackingnumber=%s",
+        serial_number_parser=DefaultSerialNumberParser(prepend_if=None),
+        additional=[
+            Additional(
+                name="Service Type",
+                regex_group_name="ServiceType",
+                value_matchers=[
+                    (
+                        ExactValueMatcher(value="92"),
+                        {"name": "USPS Tracking (Commercial)"},
+                    ),
+                    (
+                        ExactValueMatcher(value="93"),
+                        {"name": "Collect on Delivery (COD)"},
+                    ),
+                    (ExactValueMatcher(value="94"), {"name": "USPS Tracking"}),
+                    (ExactValueMatcher(value="95"), {"name": "Certified Mail"}),
+                ],
+            ),
+        ],
+        additional_validator=None,
+        checksum_validator=Mod10(odds_multiplier=1, evens_multiplier=3),
+    ),
+    TrackingNumberDefinition(
         courier=Courier(code="amazon", name="Amazon"),
         product=Product(name="Amazon Logistics"),
         number_regex=re.compile(
@@ -155,6 +184,38 @@ DEFINITIONS = [
                     (
                         ExactValueMatcher(value="81"),
                         {"name": "Return Receipt For Merchanise"},
+                    ),
+                ],
+            ),
+        ],
+        additional_validator=None,
+        checksum_validator=Mod10(odds_multiplier=1, evens_multiplier=3),
+    ),
+    TrackingNumberDefinition(
+        courier=Courier(code="usps", name="United States Postal Service"),
+        product=Product(name="USPS 22"),
+        number_regex=re.compile(
+            "\\s*((?P<RoutingApplicationId>4\\s*2\\s*0\\s*)(?P<DestinationZip>([0-9]\\s*){5}))?(?P<SerialNumber>(?P<ServiceType>(9\\s*[4-8]\\s*))(?P<ShipperId>([0-9]\\s*){9})(?P<PackageId>([0-9]\\s*){10}))(?P<CheckDigit>[0-9]\\s*)",
+        ),
+        tracking_url_template="https://tools.usps.com/go/TrackConfirmAction?tLabels=%s",
+        serial_number_parser=DefaultSerialNumberParser(prepend_if=None),
+        additional=[
+            Additional(
+                name="Service Type",
+                regex_group_name="ServiceType",
+                value_matchers=[
+                    (ExactValueMatcher(value="92"), {"name": "Signature Confirmation"}),
+                    (
+                        ExactValueMatcher(value="93"),
+                        {"name": "Collect on Delivery (COD)"},
+                    ),
+                    (ExactValueMatcher(value="94"), {"name": "USPS Tracking"}),
+                    (ExactValueMatcher(value="95"), {"name": "Certified Mail"}),
+                    (ExactValueMatcher(value="96"), {"name": "Insured Mail"}),
+                    (ExactValueMatcher(value="97"), {"name": "Registered Mail"}),
+                    (
+                        ExactValueMatcher(value="98"),
+                        {"name": "Return Receipt for Merchandise"},
                     ),
                 ],
             ),
@@ -248,7 +309,7 @@ DEFINITIONS = [
         courier=Courier(code="fedex", name="FedEx"),
         product=Product(name="FedEx SmartPost"),
         number_regex=re.compile(
-            "\\s*(?:(?:(?P<RoutingApplicationId>4\\s*2\\s*0\\s*)(?P<DestinationZip>([0-9]\\s*){5}))?(?P<ApplicationIdentifier>9\\s*2\\s*))?(?P<SerialNumber>(?P<SCNC>([0-9]\\s*){2})(?P<ServiceType>2\\s*9\\s*)(?P<ShipperId>([0-9]\\s*){8})(?P<PackageId>([0-9]\\s*){11}|([0-9]\\s*){7}))(?P<CheckDigit>([0-9]\\s*))",
+            "\\s*(?:(?:(?P<RoutingApplicationId>4\\s*2\\s*0\\s*)(?P<DestinationZip>([0-9]\\s*){5}))?(?P<ApplicationIdentifier>9\\s*2\\s*))?(?P<SerialNumber>(?P<SCNC>6\\s*1\\s*)(?P<ServiceType>2\\s*9\\s*)(?P<ShipperId>([0-9]\\s*){8})(?P<PackageId>([0-9]\\s*){11}|([0-9]\\s*){7}))(?P<CheckDigit>([0-9]\\s*))",
         ),
         tracking_url_template="https://www.fedex.com/apps/fedextrack/?tracknumbers=%s",
         serial_number_parser=DefaultSerialNumberParser(
@@ -543,58 +604,58 @@ DEFINITIONS = [
                     (
                         RegexValueMatcher(pattern=re.compile("E[A-Z]")),
                         {
-                            "description": "International Express Mail Service",
                             "name": "EMS",
+                            "description": "International Express Mail Service",
                         },
                     ),
                     (
                         RegexValueMatcher(pattern=re.compile("L[A-Z]")),
-                        {"description": "", "name": "Letter Post Express"},
+                        {"name": "Letter Post Express", "description": ""},
                     ),
                     (
                         RegexValueMatcher(pattern=re.compile("M[A-Z]")),
                         {
-                            "description": "Direct sacks of printed matter sent to a single foreign addressee at a single address",
                             "name": "Letter Post M-bag",
+                            "description": "Direct sacks of printed matter sent to a single foreign addressee at a single address",
                         },
                     ),
                     (
                         RegexValueMatcher(pattern=re.compile("Q[A-M]")),
                         {
-                            "description": "International Business Reply Service",
                             "name": "Letter Post IBRS",
+                            "description": "International Business Reply Service",
                         },
                     ),
                     (
                         RegexValueMatcher(pattern=re.compile("R[A-Z]")),
                         {
-                            "description": "Prepaid first-class mail that is recorded by the post office before being sent and at each point along its route to safeguard against loss, theft, or damage.",
                             "name": "Letter Post Registered",
+                            "description": "Prepaid first-class mail that is recorded by the post office before being sent and at each point along its route to safeguard against loss, theft, or damage.",
                         },
                     ),
                     (
                         RegexValueMatcher(pattern=re.compile("U[A-Z]")),
-                        {"description": "", "name": "Letter Post Misc"},
+                        {"name": "Letter Post Misc", "description": ""},
                     ),
                     (
                         RegexValueMatcher(pattern=re.compile("V[A-Z]")),
-                        {"description": "", "name": "Letter Post Insured"},
+                        {"name": "Letter Post Insured", "description": ""},
                     ),
                     (
                         RegexValueMatcher(pattern=re.compile("C[A-Z]")),
-                        {"description": "", "name": "Parcel Post"},
+                        {"name": "Parcel Post", "description": ""},
                     ),
                     (
                         RegexValueMatcher(pattern=re.compile("H[A-Z]")),
-                        {"description": "", "name": "Parcel Post (e-commerce)"},
+                        {"name": "Parcel Post (e-commerce)", "description": ""},
                     ),
                     (
                         RegexValueMatcher(
                             pattern=re.compile("([BDNPZ][A-Z]|A[V-Z]|G[AD])"),
                         ),
                         {
-                            "description": "Mail designated for domestic, bilateral, or multilateral use",
                             "name": "Domestic",
+                            "description": "Mail designated for domestic, bilateral, or multilateral use",
                         },
                     ),
                 ],
@@ -608,8 +669,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://postalcode.afghanpost.gov.af/",
                             "country": "Afghanistan",
-                            "courier": "Afghan Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/afghanistan.html",
+                            "courier": "Afghan Post",
                         },
                     ),
                     (
@@ -617,8 +678,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.postashqiptare.al/",
                             "country": "Albania",
-                            "courier": "Posta Shqiptare",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/albania.html",
+                            "courier": "Posta Shqiptare",
                         },
                     ),
                     (
@@ -626,8 +687,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.poste.dz/codepostal/",
                             "country": "Algeria",
-                            "courier": "Algérie Poste",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/algeria.html",
+                            "courier": "Algérie Poste",
                         },
                     ),
                     (
@@ -635,8 +696,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.correiosdeangola.co.ao/",
                             "country": "Angola",
-                            "courier": "Correios de Angola",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/angola.html",
+                            "courier": "Correios de Angola",
                         },
                     ),
                     (
@@ -644,8 +705,8 @@ DEFINITIONS = [
                         {
                             "courier_url": None,
                             "country": "Antigua and Barbuda",
-                            "courier": "Antigua Postal Services",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/antigua-and-barbuda.html",
+                            "courier": "Antigua Postal Services",
                         },
                     ),
                     (
@@ -653,8 +714,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.correoargentino.com.ar/formularios/cpa",
                             "country": "Argentina",
-                            "courier": "Correo Argentino",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/argentina.html",
+                            "courier": "Correo Argentino",
                         },
                     ),
                     (
@@ -662,8 +723,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.haypost.am/view-lang-eng-page-25.html",
                             "country": "Armenia",
-                            "courier": "Haypost - Armenian Postal Service",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/eastern-europe-and-northern-asia/armenia.html",
+                            "courier": "Haypost - Armenian Postal Service",
                         },
                     ),
                     (
@@ -671,8 +732,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www1.auspost.com.au/postcodes/",
                             "country": "Australia",
-                            "courier": "Australia Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/australia.html",
+                            "courier": "Australia Post",
                         },
                     ),
                     (
@@ -680,8 +741,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.post.at/en/index.php",
                             "country": "Austria",
-                            "courier": "Österreichische Post AG",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/austria.html",
+                            "courier": "Österreichische Post AG",
                         },
                     ),
                     (
@@ -689,8 +750,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.azerpost.az/?options=content&id=188&language=en",
                             "country": "Azerbaijan",
-                            "courier": "Azarpoçt",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/eastern-europe-and-northern-asia/azerbaijan.html",
+                            "courier": "Azarpoçt",
                         },
                     ),
                     (
@@ -698,8 +759,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.bahamas.gov.bs/postalservice",
                             "country": "Bahamas",
-                            "courier": "Bahamas Postal Service",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/bahamas.html",
+                            "courier": "Bahamas Postal Service",
                         },
                     ),
                     (
@@ -707,8 +768,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.transportation.gov.bh/en/modules.php?name=Content&pa=showpage&pid=97",
                             "country": "Bahrain",
-                            "courier": "Bahrain Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/bahrain.html",
+                            "courier": "Bahrain Post",
                         },
                     ),
                     (
@@ -716,8 +777,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.bangladeshpost.gov.bd/PostCode.asp",
                             "country": "Bangladesh",
-                            "courier": "Bangladesh Post Office",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/bangladesh.html",
+                            "courier": "Bangladesh Post Office",
                         },
                     ),
                     (
@@ -725,8 +786,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.bps.gov.bb/",
                             "country": "Barbados",
-                            "courier": "Barbados Postal Service",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/barbados.html",
+                            "courier": "Barbados Postal Service",
                         },
                     ),
                     (
@@ -734,8 +795,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://zip.belpost.by/",
                             "country": "Belarus",
-                            "courier": "Belpochta",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/eastern-europe-and-northern-asia/belarus.html",
+                            "courier": "Belpochta",
                         },
                     ),
                     (
@@ -743,8 +804,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.bpost.be/site/fr/residential/customerservice/search/postal_codes.html",
                             "country": "Belgium",
-                            "courier": "bpost",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/belgium.html",
+                            "courier": "bpost",
                         },
                     ),
                     (
@@ -752,8 +813,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.belizepostalservice.gov.bz/site/",
                             "country": "Belize",
-                            "courier": "Belize Postal Service",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/belize.html",
+                            "courier": "Belize Postal Service",
                         },
                     ),
                     (
@@ -761,8 +822,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.laposte.bj/index1.php?id_page=1",
                             "country": "Benin",
-                            "courier": "La Poste du Bénin",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/benin.html",
+                            "courier": "La Poste du Bénin",
                         },
                     ),
                     (
@@ -770,8 +831,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.bhutanpost.com.bt/postcode/postcode.php",
                             "country": "Bhutan",
-                            "courier": "Bhutan Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/bhutan.html",
+                            "courier": "Bhutan Post",
                         },
                     ),
                     (
@@ -779,8 +840,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.correosbolivia.com/",
                             "country": "Bolivia",
-                            "courier": "ECOBOL – Empresa de Correos de Bolivia",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/bolivia.html",
+                            "courier": "ECOBOL – Empresa de Correos de Bolivia",
                         },
                     ),
                     (
@@ -788,8 +849,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.post.ba/postanski_brojevi_bih.php",
                             "country": "Bosnia and Herzegovina",
-                            "courier": "JP BH POŠTA d.o.o. Sarajevo",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/eastern-europe-and-northern-asia/bosnia-and-herzegovina.html",
+                            "courier": "JP BH POŠTA d.o.o. Sarajevo",
                         },
                     ),
                     (
@@ -797,8 +858,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.botspost.co.bw/",
                             "country": "Botswana",
-                            "courier": "BotswanaPost",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/botswana.html",
+                            "courier": "BotswanaPost",
                         },
                     ),
                     (
@@ -806,8 +867,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.buscacep.correios.com.br/servicos/dnec/index.do",
                             "country": "Brazil",
-                            "courier": "CORREIOS",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/brazil.html",
+                            "courier": "CORREIOS",
                         },
                     ),
                     (
@@ -815,8 +876,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.post.gov.bn/",
                             "country": "Brunei Darussalam",
-                            "courier": "Brunei Postal Services",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/brunei-darussalam.html",
+                            "courier": "Brunei Postal Services",
                         },
                     ),
                     (
@@ -824,8 +885,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.bgpost.bg/?cid=131",
                             "country": "Bulgaria (Rep.)",
-                            "courier": "Bulgarian Posts",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/eastern-europe-and-northern-asia/bulgaria-rep.html",
+                            "courier": "Bulgarian Posts",
                         },
                     ),
                     (
@@ -833,8 +894,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.sonapost.bf/",
                             "country": "Burkina Faso",
-                            "courier": "SONAPOST",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/burkina-faso.html",
+                            "courier": "SONAPOST",
                         },
                     ),
                     (
@@ -842,8 +903,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.poste.bi/",
                             "country": "Burundi",
-                            "courier": "RNP – Régie nationale des postes",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/burundi.html",
+                            "courier": "RNP – Régie nationale des postes",
                         },
                     ),
                     (
@@ -851,8 +912,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.mptc.gov.kh/",
                             "country": "Cambodia",
-                            "courier": "Ministry of Posts and Telecommunications",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/cambodia.html",
+                            "courier": "Ministry of Posts and Telecommunications",
                         },
                     ),
                     (
@@ -860,8 +921,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://campostonline.com/",
                             "country": "Cameroon",
-                            "courier": "CAMPOST – Cameroon Postal Services",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/cameroon.html",
+                            "courier": "CAMPOST – Cameroon Postal Services",
                         },
                     ),
                     (
@@ -869,8 +930,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.canadapost.ca/cpotools/apps/fpc/personal/findByCity?execution=e1s1",
                             "country": "Canada",
-                            "courier": "Canada Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/canada.html",
+                            "courier": "Canada Post",
                         },
                     ),
                     (
@@ -878,8 +939,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.correios.cv/",
                             "country": "Cape Verde",
-                            "courier": "Correios de Cabo Verde",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/cape-verde.html",
+                            "courier": "Correios de Cabo Verde",
                         },
                     ),
                     (
@@ -887,8 +948,8 @@ DEFINITIONS = [
                         {
                             "courier_url": None,
                             "country": "Central African Rep.",
-                            "courier": "Direction des services postaux de l'Office National des Postes et de l'Épargne",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/central-african-rep.html",
+                            "courier": "Direction des services postaux de l'Office National des Postes et de l'Épargne",
                         },
                     ),
                     (
@@ -896,8 +957,8 @@ DEFINITIONS = [
                         {
                             "courier_url": None,
                             "country": "Chad",
-                            "courier": "Société tchadienne des postes et de l'épargne",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/chad.html",
+                            "courier": "Société tchadienne des postes et de l'épargne",
                         },
                     ),
                     (
@@ -905,8 +966,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.correos.cl/SitePages/home.aspx",
                             "country": "Chile",
-                            "courier": "Correos de Chile",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/chile.html",
+                            "courier": "Correos de Chile",
                         },
                     ),
                     (
@@ -914,8 +975,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.cpdc.com.cn/web/index.php?m=postsearch&c=index&a=init&t=addr",
                             "country": "China (People's Rep.)",
-                            "courier": "China Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/china-peoples-rep.html",
+                            "courier": "China Post",
                         },
                     ),
                     (
@@ -923,8 +984,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.hongkongpost.hk",
                             "country": "China",
-                            "courier": "Hong Kong Post",
                             "upu_reference_url": "",
+                            "courier": "Hong Kong Post",
                         },
                     ),
                     (
@@ -932,8 +993,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://visor.codigopostal.gov.co/472/visor/",
                             "country": "Colombia",
-                            "courier": "4-72 La Red Postal de Colombia",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/colombia.html",
+                            "courier": "4-72 La Red Postal de Colombia",
                         },
                     ),
                     (
@@ -941,8 +1002,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.lapostecomores.com/bureaux.php",
                             "country": "Comoros",
-                            "courier": "Societé Nationale des Postes et des Services Financiers",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/comoros.html",
+                            "courier": "Societé Nationale des Postes et des Services Financiers",
                         },
                     ),
                     (
@@ -950,8 +1011,8 @@ DEFINITIONS = [
                         {
                             "courier_url": None,
                             "country": "Congo (Rep.)",
-                            "courier": "Congolese Posts and Savings Company",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/congo-rep.html",
+                            "courier": "Congolese Posts and Savings Company",
                         },
                     ),
                     (
@@ -959,8 +1020,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "https://www.correos.go.cr/nosotros/codigopostal/busqueda.html",
                             "country": "Costa Rica",
-                            "courier": "Correos de Costa Rica",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/costa-rica.html",
+                            "courier": "Correos de Costa Rica",
                         },
                     ),
                     (
@@ -968,8 +1029,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.posta.hr/default.aspx?pretpum&id=3417",
                             "country": "Croatia",
-                            "courier": "Hrvatska Posta - Croatian Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/croatia.html",
+                            "courier": "Hrvatska Posta - Croatian Post",
                         },
                     ),
                     (
@@ -977,8 +1038,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.mic.gov.cu/",
                             "country": "Cuba",
-                            "courier": "Ministerio de la Informática y las comunicaciones de Cuba",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/cuba.html",
+                            "courier": "Ministerio de la Informática y las comunicaciones de Cuba",
                         },
                     ),
                     (
@@ -986,8 +1047,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.mcw.gov.cy/mcw/dps/dps.nsf/index_en/index_en?OpenDocument",
                             "country": "Cyprus",
-                            "courier": "Cyprus Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/cyprus.html",
+                            "courier": "Cyprus Post",
                         },
                     ),
                     (
@@ -995,8 +1056,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://psc.cpost.cz/CleanForm.action?request_locale=en",
                             "country": "Czech Rep.",
-                            "courier": "Česká Pošta",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/eastern-europe-and-northern-asia/czech-rep.html",
+                            "courier": "Česká Pošta",
                         },
                     ),
                     (
@@ -1004,8 +1065,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.laposte.ci/bureau.php",
                             "country": "Côte d'Ivoire (Rep.)",
-                            "courier": "La Poste de Côte d’Ivoire",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/cote-divoire-rep.html",
+                            "courier": "La Poste de Côte d’Ivoire",
                         },
                     ),
                     (
@@ -1013,8 +1074,8 @@ DEFINITIONS = [
                         {
                             "courier_url": None,
                             "country": "Dem People's Rep. of Korea",
-                            "courier": "Korea Post and Telecommunications Corporation",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/dem-peoples-rep-of-korea.html",
+                            "courier": "Korea Post and Telecommunications Corporation",
                         },
                     ),
                     (
@@ -1022,8 +1083,8 @@ DEFINITIONS = [
                         {
                             "courier_url": None,
                             "country": "Democratic Republic of the Congo",
-                            "courier": "Congolese Posts and Telecommunications Corporation",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/democratic-republic-of-the-congo.html",
+                            "courier": "Congolese Posts and Telecommunications Corporation",
                         },
                     ),
                     (
@@ -1031,8 +1092,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.postdanmark.dk/en/find_postcode/Pages/home.aspx",
                             "country": "Denmark",
-                            "courier": "Post Danmark",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/denmark.html",
+                            "courier": "Post Danmark",
                         },
                     ),
                     (
@@ -1040,8 +1101,8 @@ DEFINITIONS = [
                         {
                             "courier_url": None,
                             "country": "Djibouti",
-                            "courier": "La Poste de Djibouti",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/djibouti.html",
+                            "courier": "La Poste de Djibouti",
                         },
                     ),
                     (
@@ -1049,8 +1110,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://publicworks.gov.dm/index.php/divisions/general-post-office/20-gpo-about-us",
                             "country": "Dominica",
-                            "courier": "General Post Office",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/dominica.html",
+                            "courier": "General Post Office",
                         },
                     ),
                     (
@@ -1058,8 +1119,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.inposdom.gob.do/servicios/codigo-postal",
                             "country": "Dominican Republic",
-                            "courier": "INPOSDOM – Instituto Postal Dominicano",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/dominican-republic.html",
+                            "courier": "INPOSDOM – Instituto Postal Dominicano",
                         },
                     ),
                     (
@@ -1067,8 +1128,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.codigopostal.gob.ec/#",
                             "country": "Ecuador",
-                            "courier": "Correos del Ecuador",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/ecuador.html",
+                            "courier": "Correos del Ecuador",
                         },
                     ),
                     (
@@ -1076,8 +1137,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.egyptpost.org/",
                             "country": "Egypt",
-                            "courier": "Egypt Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/egypt.html",
+                            "courier": "Egypt Post",
                         },
                     ),
                     (
@@ -1085,8 +1146,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.correos.gob.sv/",
                             "country": "El Salvador",
-                            "courier": "Correos de El Salvador",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/el-salvador.html",
+                            "courier": "Correos de El Salvador",
                         },
                     ),
                     (
@@ -1094,8 +1155,8 @@ DEFINITIONS = [
                         {
                             "courier_url": None,
                             "country": "Equatorial Guinea",
-                            "courier": "Equatorial Guinea Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/equatorial-guinea.html",
+                            "courier": "Equatorial Guinea Post",
                         },
                     ),
                     (
@@ -1103,8 +1164,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.eriposta.com/",
                             "country": "Eritrea",
-                            "courier": "Eritrean Postal Service",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/eritrea.html",
+                            "courier": "Eritrean Postal Service",
                         },
                     ),
                     (
@@ -1112,8 +1173,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.post.ee/",
                             "country": "Estonia",
-                            "courier": "Eesti Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/eastern-europe-and-northern-asia/estonia.html",
+                            "courier": "Eesti Post",
                         },
                     ),
                     (
@@ -1121,8 +1182,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.ethiopostal.com/",
                             "country": "Ethiopia",
-                            "courier": "Ethiopian postal service",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/ethiopia.html",
+                            "courier": "Ethiopian postal service",
                         },
                     ),
                     (
@@ -1130,8 +1191,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.postfiji.com.fj/",
                             "country": "Fiji",
-                            "courier": "Post Fiji",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/fiji.html",
+                            "courier": "Post Fiji",
                         },
                     ),
                     (
@@ -1139,8 +1200,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.verkkoposti.com/e3/english/postalcodecatalog",
                             "country": "Finland (including the Åland Islands)",
-                            "courier": "Posti Ltd",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/finland-including-the-aaland-islands.html",
+                            "courier": "Posti Ltd",
                         },
                     ),
                     (
@@ -1148,8 +1209,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.laposte.fr/Entreprise/Outils-Indispensables/Outils/Trouvez-un-code-postal",
                             "country": "France",
-                            "courier": "La Poste",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/france.html",
+                            "courier": "La Poste",
                         },
                     ),
                     (
@@ -1157,8 +1218,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.laposte.ga/",
                             "country": "Gabon",
-                            "courier": "La Poste SA",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/gabon.html",
+                            "courier": "La Poste SA",
                         },
                     ),
                     (
@@ -1166,8 +1227,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.gampost.gm/",
                             "country": "Gambia",
-                            "courier": "Gambia Postal services Corporation",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/gambia.html",
+                            "courier": "Gambia Postal services Corporation",
                         },
                     ),
                     (
@@ -1175,8 +1236,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.georgianpost.ge/?site-lang=en&site-path=help/zipcodes/&letter=A",
                             "country": "Georgia",
-                            "courier": "Georgian Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/eastern-europe-and-northern-asia/georgia.html",
+                            "courier": "Georgian Post",
                         },
                     ),
                     (
@@ -1184,8 +1245,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.postdirekt.de/plzserver/PlzSearchServlet?lang=en_GB&id=viewstreet",
                             "country": "Germany",
-                            "courier": "Deutsche Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/germany.html",
+                            "courier": "Deutsche Post",
                         },
                     ),
                     (
@@ -1193,8 +1254,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.ghanapostgh.com/",
                             "country": "Ghana",
-                            "courier": "Ghana Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/ghana.html",
+                            "courier": "Ghana Post",
                         },
                     ),
                     (
@@ -1202,8 +1263,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.royalmail.com/postcode-finder?gear=postcode&campaignid=postcodefinder_redirect",
                             "country": "Great Britain",
-                            "courier": "Royal Mail Group plc",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/great-britain.html",
+                            "courier": "Royal Mail Group plc",
                         },
                     ),
                     (
@@ -1211,8 +1272,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.elta.gr/en-us/findapostcode.aspx",
                             "country": "Greece",
-                            "courier": "Hellenic Post ELTA",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/greece.html",
+                            "courier": "Hellenic Post ELTA",
                         },
                     ),
                     (
@@ -1220,8 +1281,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.grenadapostal.com/index.html",
                             "country": "Grenada",
-                            "courier": "Grenada Postal Corporation",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/grenada.html",
+                            "courier": "Grenada Postal Corporation",
                         },
                     ),
                     (
@@ -1229,8 +1290,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.elcorreo.com.gt/cdgcorreo/index.php?option=com_content&view=article&id=104&Itemid=233",
                             "country": "Guatemala",
-                            "courier": "El Correo",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/guatemala.html",
+                            "courier": "El Correo",
                         },
                     ),
                     (
@@ -1238,8 +1299,8 @@ DEFINITIONS = [
                         {
                             "courier_url": None,
                             "country": "Guinea",
-                            "courier": "Office de la poste guinéenne",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/guinea.html",
+                            "courier": "Office de la poste guinéenne",
                         },
                     ),
                     (
@@ -1247,8 +1308,8 @@ DEFINITIONS = [
                         {
                             "courier_url": None,
                             "country": "Guinea-Bissau",
-                            "courier": "Correios da Guiné-Bissau",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/guinea-bissau.html",
+                            "courier": "Correios da Guiné-Bissau",
                         },
                     ),
                     (
@@ -1256,8 +1317,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://guypost.gy/gpoc/",
                             "country": "Guyana",
-                            "courier": "Guyana Post Office Corporation",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/guyana.html",
+                            "courier": "Guyana Post Office Corporation",
                         },
                     ),
                     (
@@ -1265,8 +1326,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://postehaiti.gouv.ht/notre-reseau-postal",
                             "country": "Haiti",
-                            "courier": "Office des Postes d’Haiti",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/haiti.html",
+                            "courier": "Office des Postes d’Haiti",
                         },
                     ),
                     (
@@ -1274,8 +1335,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://honducor.gob.hn/codpost/consulta.php",
                             "country": "Honduras (Rep.)",
-                            "courier": "Honducor",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/honduras-rep.html",
+                            "courier": "Honducor",
                         },
                     ),
                     (
@@ -1283,8 +1344,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.posta.hu/ugyfelszolgalat/iranyitoszam_kereso",
                             "country": "Hungary",
-                            "courier": "Magyar Posta",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/eastern-europe-and-northern-asia/hungary.html",
+                            "courier": "Magyar Posta",
                         },
                     ),
                     (
@@ -1292,8 +1353,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.postur.is/en/desktopdefault.aspx/tabid-450/700_read-1715/",
                             "country": "Iceland",
-                            "courier": "Íslandspóstur hf",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/iceland.html",
+                            "courier": "Íslandspóstur hf",
                         },
                     ),
                     (
@@ -1301,8 +1362,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.indiapost.gov.in/",
                             "country": "India",
-                            "courier": "India Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/india.html",
+                            "courier": "India Post",
                         },
                     ),
                     (
@@ -1310,8 +1371,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://kodepos.indonesiaweb.info/en/street/",
                             "country": "Indonesia",
-                            "courier": "Pos Indonesia",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/indonesia.html",
+                            "courier": "Pos Indonesia",
                         },
                     ),
                     (
@@ -1319,8 +1380,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.post.ir/Homepage.aspx?site=PostPortal&lang=fa-IR&tabid=0",
                             "country": "Iran (Islamic Rep.)",
-                            "courier": "Islamic Republic of Iran Post Co.",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/iran-islamic-rep.html",
+                            "courier": "Islamic Republic of Iran Post Co.",
                         },
                     ),
                     (
@@ -1328,8 +1389,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.iraqipost.net/",
                             "country": "Iraq",
-                            "courier": "Iraqi Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/iraq.html",
+                            "courier": "Iraqi Post",
                         },
                     ),
                     (
@@ -1337,8 +1398,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://locator.anpost.ie/",
                             "country": "Ireland",
-                            "courier": "AN Post - regulatory and International affairs Unit",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/ireland.html",
+                            "courier": "AN Post - regulatory and International affairs Unit",
                         },
                     ),
                     (
@@ -1346,8 +1407,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.israelpost.co.il/zipcode.nsf/demozip?openform",
                             "country": "Israel",
-                            "courier": "Israel Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/israel.html",
+                            "courier": "Israel Post",
                         },
                     ),
                     (
@@ -1355,8 +1416,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.poste.it/online/cercacap/",
                             "country": "Italy",
-                            "courier": "Poste Italiane",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/italy.html",
+                            "courier": "Poste Italiane",
                         },
                     ),
                     (
@@ -1364,8 +1425,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.jamaicapost.gov.jm/",
                             "country": "Jamaica",
-                            "courier": "Jamaica Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/jamaica.html",
+                            "courier": "Jamaica Post",
                         },
                     ),
                     (
@@ -1373,8 +1434,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.post.japanpost.jp/zipcode/index.html",
                             "country": "Japan",
-                            "courier": "Japan Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/japan.html",
+                            "courier": "Japan Post",
                         },
                     ),
                     (
@@ -1382,8 +1443,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.jordanpost.com.jo/",
                             "country": "Jordan",
-                            "courier": "Jordan Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/jordan.html",
+                            "courier": "Jordan Post",
                         },
                     ),
                     (
@@ -1391,8 +1452,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.kazpost.kz/ru/poisk-pochtovogo-indeksa-0",
                             "country": "Kazakhstan",
-                            "courier": "Kazpost",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/eastern-europe-and-northern-asia/kazakhstan.html",
+                            "courier": "Kazpost",
                         },
                     ),
                     (
@@ -1400,8 +1461,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.posta.co.ke/postOfficeFind.asp",
                             "country": "Kenya",
-                            "courier": "Posta Kenya",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/kenya.html",
+                            "courier": "Posta Kenya",
                         },
                     ),
                     (
@@ -1409,8 +1470,8 @@ DEFINITIONS = [
                         {
                             "courier_url": None,
                             "country": "Kiribati",
-                            "courier": "Kiribati Public Service Public",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/kiribati.html",
+                            "courier": "Kiribati Public Service Public",
                         },
                     ),
                     (
@@ -1418,8 +1479,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.epost.go.kr/roadAreaCdEng.retrieveRdEngAreaCdList.comm",
                             "country": "Korea (Rep.)",
-                            "courier": "Korea Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/korea-rep.html",
+                            "courier": "Korea Post",
                         },
                     ),
                     (
@@ -1427,8 +1488,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://moc.kw/English/index.html",
                             "country": "Kuwait",
-                            "courier": "Kuwait Ministry of Communications",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/kuwait.html",
+                            "courier": "Kuwait Ministry of Communications",
                         },
                     ),
                     (
@@ -1436,8 +1497,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://kyrgyzpost.kg/ru/news.html",
                             "country": "Kyrgyzstan",
-                            "courier": "Kyrgyz Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/eastern-europe-and-northern-asia/kyrgyzstan.html",
+                            "courier": "Kyrgyz Post",
                         },
                     ),
                     (
@@ -1445,8 +1506,8 @@ DEFINITIONS = [
                         {
                             "courier_url": None,
                             "country": "Laos",
-                            "courier": "Entreprise des Postes Lao",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/lao-peoples-dem-rep.html",
+                            "courier": "Entreprise des Postes Lao",
                         },
                     ),
                     (
@@ -1454,8 +1515,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.pasts.lv/lv/uzzinas/parbaudit-adresi/",
                             "country": "Latvia",
-                            "courier": "Latvia Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/eastern-europe-and-northern-asia/latvia.html",
+                            "courier": "Latvia Post",
                         },
                     ),
                     (
@@ -1463,8 +1524,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.libanpost.com.lb/",
                             "country": "Lebanon",
-                            "courier": "LibanPost",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/lebanon.html",
+                            "courier": "LibanPost",
                         },
                     ),
                     (
@@ -1472,8 +1533,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://lesothopost.org.ls/",
                             "country": "Lesotho",
-                            "courier": "Lesotho Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/lesotho.html",
+                            "courier": "Lesotho Post",
                         },
                     ),
                     (
@@ -1481,8 +1542,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.mopt.gov.lr/",
                             "country": "Liberia",
-                            "courier": "Ministry of Posts and Telecommunications",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/liberia.html",
+                            "courier": "Ministry of Posts and Telecommunications",
                         },
                     ),
                     (
@@ -1490,8 +1551,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://libyapost.ly/en/",
                             "country": "Libya",
-                            "courier": "Libya Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/libya.html",
+                            "courier": "Libya Post",
                         },
                     ),
                     (
@@ -1499,8 +1560,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.post.li/",
                             "country": "Liechtenstein",
-                            "courier": "Liechtensteinische Post AG",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/liechtenstein.html",
+                            "courier": "Liechtensteinische Post AG",
                         },
                     ),
                     (
@@ -1508,8 +1569,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.post.lt/en/help/postal-code-search",
                             "country": "Lithuania",
-                            "courier": "Lietuvos Pastas",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/eastern-europe-and-northern-asia/lithuania.html",
+                            "courier": "Lietuvos Pastas",
                         },
                     ),
                     (
@@ -1517,8 +1578,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.post.lu/en/particuliers/courrier/rechercher-un-code-postal",
                             "country": "Luxembourg",
-                            "courier": "Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/luxembourg.html",
+                            "courier": "Post",
                         },
                     ),
                     (
@@ -1526,8 +1587,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.mtpc.gov.mg/",
                             "country": "Madagascar",
-                            "courier": "PAOSITRA MALAGASY",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/madagascar.html",
+                            "courier": "PAOSITRA MALAGASY",
                         },
                     ),
                     (
@@ -1535,8 +1596,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.malawiposts.com/",
                             "country": "Malawi",
-                            "courier": "Malawi Posts Corporation",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/malawi.html",
+                            "courier": "Malawi Posts Corporation",
                         },
                     ),
                     (
@@ -1544,8 +1605,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.pos.com.my/pos/homepage.aspx",
                             "country": "Malaysia",
-                            "courier": "Pos Malaysia",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/malaysia.html",
+                            "courier": "Pos Malaysia",
                         },
                     ),
                     (
@@ -1553,8 +1614,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.maldivespost.com/index.php?lid=10",
                             "country": "Maldives",
-                            "courier": "Maldives Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/maldives.html",
+                            "courier": "Maldives Post",
                         },
                     ),
                     (
@@ -1562,8 +1623,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.laposte.ml/",
                             "country": "Mali",
-                            "courier": "Office national des postes",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/mali.html",
+                            "courier": "Office national des postes",
                         },
                     ),
                     (
@@ -1571,8 +1632,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://postcodes.maltapost.com/",
                             "country": "Malta",
-                            "courier": "Malta Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/malta.html",
+                            "courier": "Malta Post",
                         },
                     ),
                     (
@@ -1580,8 +1641,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.mauripost.mr/",
                             "country": "Mauritania",
-                            "courier": "MAURIPOST – Société Mauritanienne des Postes",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/mauritania.html",
+                            "courier": "MAURIPOST – Société Mauritanienne des Postes",
                         },
                     ),
                     (
@@ -1589,8 +1650,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.mauritiuspost.mu/",
                             "country": "Mauritius",
-                            "courier": "Mauritius Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/mauritius.html",
+                            "courier": "Mauritius Post",
                         },
                     ),
                     (
@@ -1598,8 +1659,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.correosdemexico.gob.mx/ServiciosLinea/Paginas/ccpostales.aspx",
                             "country": "Mexico",
-                            "courier": "Correos de México",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/mexico.html",
+                            "courier": "Correos de México",
                         },
                     ),
                     (
@@ -1607,8 +1668,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.posta.md/ro/postal_code.html",
                             "country": "Moldova",
-                            "courier": "Posta Moldovei",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/eastern-europe-and-northern-asia/moldova.html",
+                            "courier": "Posta Moldovei",
                         },
                     ),
                     (
@@ -1616,8 +1677,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.lapostemonaco.mc/",
                             "country": "Monaco",
-                            "courier": "La Poste Monaco",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/monaco.html",
+                            "courier": "La Poste Monaco",
                         },
                     ),
                     (
@@ -1625,8 +1686,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.zipcode.mn/",
                             "country": "Mongolia",
-                            "courier": "Mongol Post - Монгол шуудан компани",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/mongolia.html",
+                            "courier": "Mongol Post - Монгол шуудан компани",
                         },
                     ),
                     (
@@ -1634,8 +1695,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.postacg.me/main.php?idstr=177",
                             "country": "Montenegro (Rep.)",
-                            "courier": "Pošta Crne Gore",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/eastern-europe-and-northern-asia/montenegro-rep.html",
+                            "courier": "Pošta Crne Gore",
                         },
                     ),
                     (
@@ -1643,8 +1704,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.codepostal.ma/search_mot.aspx?keyword=",
                             "country": "Morocco",
-                            "courier": "Barid Al-Maghrib – Poste Maroc",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/morocco.html",
+                            "courier": "Barid Al-Maghrib – Poste Maroc",
                         },
                     ),
                     (
@@ -1652,8 +1713,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.correios.co.mz/",
                             "country": "Mozambique",
-                            "courier": "Correios de Moçambique",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/mozambique.html",
+                            "courier": "Correios de Moçambique",
                         },
                     ),
                     (
@@ -1661,8 +1722,8 @@ DEFINITIONS = [
                         {
                             "courier_url": None,
                             "country": "Myanmar",
-                            "courier": "Myanmar Post and Telecommunications Department",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/myanmar.html",
+                            "courier": "Myanmar Post and Telecommunications Department",
                         },
                     ),
                     (
@@ -1670,8 +1731,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "https://www.nampost.com.na/",
                             "country": "Namibia",
-                            "courier": "NAM Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/namibia.html",
+                            "courier": "NAM Post",
                         },
                     ),
                     (
@@ -1679,8 +1740,8 @@ DEFINITIONS = [
                         {
                             "courier_url": None,
                             "country": "Nauru",
-                            "courier": "Nauru General Post Office",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/nauru.html",
+                            "courier": "Nauru General Post Office",
                         },
                     ),
                     (
@@ -1688,8 +1749,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.gpo.gov.np/postalcode.aspx",
                             "country": "Nepal",
-                            "courier": "Nepal Postal Services",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/nepal.html",
+                            "courier": "Nepal Postal Services",
                         },
                     ),
                     (
@@ -1697,8 +1758,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.postnl.nl/voorthuis/",
                             "country": "Netherlands",
-                            "courier": "PostNL",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/netherlands.html",
+                            "courier": "PostNL",
                         },
                     ),
                     (
@@ -1706,8 +1767,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.nzpost.co.nz/Cultures/en-NZ/OnlineTools/PostCodeFinder/",
                             "country": "New Zealand (including the Ross Dependency)",
-                            "courier": "New Zealand Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/new-zealand-including-the-ross-dependency.html",
+                            "courier": "New Zealand Post",
                         },
                     ),
                     (
@@ -1715,8 +1776,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.correos.gob.ni/",
                             "country": "Nicaragua",
-                            "courier": "Correos de Nicaragua",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/nicaragua.html",
+                            "courier": "Correos de Nicaragua",
                         },
                     ),
                     (
@@ -1724,8 +1785,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.nigerposte.net/",
                             "country": "Niger",
-                            "courier": "Niger Poste",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/niger.html",
+                            "courier": "Niger Poste",
                         },
                     ),
                     (
@@ -1733,8 +1794,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.nigeriapostcodes.com/",
                             "country": "Nigeria",
-                            "courier": "Nigerian Postal Service",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/nigeria.html",
+                            "courier": "Nigerian Postal Service",
                         },
                     ),
                     (
@@ -1742,8 +1803,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://adressesok.posten.no/en/postal_codes/search",
                             "country": "Norway",
-                            "courier": "Posten",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/norway.html",
+                            "courier": "Posten",
                         },
                     ),
                     (
@@ -1751,8 +1812,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.omanpost.om/Portals/2/Skins/skins//tabid/64/Default.aspx",
                             "country": "Oman",
-                            "courier": "Oman Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/oman.html",
+                            "courier": "Oman Post",
                         },
                     ),
                     (
@@ -1760,8 +1821,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.pakpost.gov.pk/postcode/postcode.html",
                             "country": "Pakistan",
-                            "courier": "Pakistan Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/pakistan.html",
+                            "courier": "Pakistan Post",
                         },
                     ),
                     (
@@ -1769,8 +1830,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.correospanama.gob.pa/",
                             "country": "Panama (Rep.)",
-                            "courier": "Correos de Panamá",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/panama-rep.html",
+                            "courier": "Correos de Panamá",
                         },
                     ),
                     (
@@ -1778,8 +1839,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.postpng.com.pg/",
                             "country": "Papua New Guinea",
-                            "courier": "Post PNG",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/papua-new-guinea.html",
+                            "courier": "Post PNG",
                         },
                     ),
                     (
@@ -1787,8 +1848,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.correoparaguayo.gov.py/",
                             "country": "Paraguay",
-                            "courier": "Correo Paraguayo",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/paraguay.html",
+                            "courier": "Correo Paraguayo",
                         },
                     ),
                     (
@@ -1796,8 +1857,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.mtc.gob.pe/portal/CPOSTAL/Listado_codigo_postal.html",
                             "country": "Peru",
-                            "courier": "SERPOST – Servicios Postales del Perú",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/peru.html",
+                            "courier": "SERPOST – Servicios Postales del Perú",
                         },
                     ),
                     (
@@ -1805,8 +1866,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "https://www.phlpost.gov.ph/zip-code-search.php",
                             "country": "Philippines",
-                            "courier": "PHLPOST – Philippine Postal Corporation",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/philippines.html",
+                            "courier": "PHLPOST – Philippine Postal Corporation",
                         },
                     ),
                     (
@@ -1814,8 +1875,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://kody.poczta-polska.pl/",
                             "country": "Poland",
-                            "courier": "Poczta Polska",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/eastern-europe-and-northern-asia/poland.html",
+                            "courier": "Poczta Polska",
                         },
                     ),
                     (
@@ -1823,8 +1884,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.ctt.pt/feapl_2/app/open/tools.jspx?tool=1",
                             "country": "Portugal",
-                            "courier": "CTT - Correios",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/portugal.html",
+                            "courier": "CTT - Correios",
                         },
                     ),
                     (
@@ -1832,8 +1893,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.qpost.com.qa/",
                             "country": "Qatar",
-                            "courier": "Qatar Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/qatar.html",
+                            "courier": "Qatar Post",
                         },
                     ),
                     (
@@ -1841,8 +1902,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.posta-romana.ro/postal_codes",
                             "country": "Romania",
-                            "courier": "Posta Romana",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/eastern-europe-and-northern-asia/romania.html",
+                            "courier": "Posta Romana",
                         },
                     ),
                     (
@@ -1850,8 +1911,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.russianpost.ru/rp/servise/ru/home/postuslug/searchops",
                             "country": "Russian Federation",
-                            "courier": "Russian Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/eastern-europe-and-northern-asia/russian-federation.html",
+                            "courier": "Russian Post",
                         },
                     ),
                     (
@@ -1859,8 +1920,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://i-posita.rw/spip.php?article1",
                             "country": "Rwanda",
-                            "courier": "National Post Office (Iposita)",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/rwanda.html",
+                            "courier": "National Post Office (Iposita)",
                         },
                     ),
                     (
@@ -1868,8 +1929,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.post.gov.kn/",
                             "country": "Saint Christopher (Saint Kitts) and Nevis",
-                            "courier": "St. Kitts & Nevis Postal Services",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/saint-christopher-saint-kitts-and-nevis.html",
+                            "courier": "St. Kitts & Nevis Postal Services",
                         },
                     ),
                     (
@@ -1877,8 +1938,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.stluciapostal.com/",
                             "country": "Saint Lucia",
-                            "courier": "Saint Lucia Postal Service",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/saint-lucia.html",
+                            "courier": "Saint Lucia Postal Service",
                         },
                     ),
                     (
@@ -1886,8 +1947,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.svgpost.gov.vc/",
                             "country": "Saint Vincent and the Grenadines",
-                            "courier": "SVG Postal Corporation",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/saint-vincent-and-the-grenadines.html",
+                            "courier": "SVG Postal Corporation",
                         },
                     ),
                     (
@@ -1895,8 +1956,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.samoapost.ws/",
                             "country": "Samoa",
-                            "courier": "Samoa Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/samoa.html",
+                            "courier": "Samoa Post",
                         },
                     ),
                     (
@@ -1904,8 +1965,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.poste.sm/on-line/home.html",
                             "country": "San Marino",
-                            "courier": "Poste San Marino",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/san-marino.html",
+                            "courier": "Poste San Marino",
                         },
                     ),
                     (
@@ -1913,8 +1974,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.inh.st/correios.st.htm",
                             "country": "Sao Tome and Principe",
-                            "courier": "Correios de São Tomé e Príncipe",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/sao-tome-and-principe.html",
+                            "courier": "Correios de São Tomé e Príncipe",
                         },
                     ),
                     (
@@ -1922,8 +1983,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://maps.address.gov.sa",
                             "country": "Saudi Arabia",
-                            "courier": "Saudi Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/saudi-arabia.html",
+                            "courier": "Saudi Post",
                         },
                     ),
                     (
@@ -1931,8 +1992,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.laposte.sn/laposte/trouver_codepostal.php",
                             "country": "Senegal",
-                            "courier": "La Poste Senegal",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/senegal.html",
+                            "courier": "La Poste Senegal",
                         },
                     ),
                     (
@@ -1940,8 +2001,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.posta.rs/struktura/eng/aplikacije/pronadji/nadji-pak-rezultat.asp",
                             "country": "Serbia (Rep.)",
-                            "courier": 'PTT Communications "Srbija"',
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/eastern-europe-and-northern-asia/serbia-rep.html",
+                            "courier": 'PTT Communications "Srbija"',
                         },
                     ),
                     (
@@ -1949,8 +2010,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.seychellespost.gov.sc/",
                             "country": "Seychelles",
-                            "courier": "Seychelles Postal Service",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/seychelles.html",
+                            "courier": "Seychelles Postal Service",
                         },
                     ),
                     (
@@ -1958,8 +2019,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.salpost.sl/",
                             "country": "Sierra Leone",
-                            "courier": "Sierra Leone Postal Services",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/sierra-leone.html",
+                            "courier": "Sierra Leone Postal Services",
                         },
                     ),
                     (
@@ -1967,8 +2028,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.singpost.com.sg/quick_services/index.htm",
                             "country": "Singapore",
-                            "courier": "SingPost",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/singapore.html",
+                            "courier": "SingPost",
                         },
                     ),
                     (
@@ -1976,8 +2037,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://psc.posta.sk/",
                             "country": "Slovakia",
-                            "courier": "Slovenská Posta",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/eastern-europe-and-northern-asia/slovakia.html",
+                            "courier": "Slovenská Posta",
                         },
                     ),
                     (
@@ -1985,8 +2046,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.posta.si/postne-stevilke-doma",
                             "country": "Slovenia",
-                            "courier": "Posta Slovenije d.o.o.",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/slovenia.html",
+                            "courier": "Posta Slovenije d.o.o.",
                         },
                     ),
                     (
@@ -1994,8 +2055,8 @@ DEFINITIONS = [
                         {
                             "courier_url": None,
                             "country": "Solomon Islands",
-                            "courier": "Solomon Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/solomon-islands.html",
+                            "courier": "Solomon Post",
                         },
                     ),
                     (
@@ -2003,8 +2064,8 @@ DEFINITIONS = [
                         {
                             "courier_url": None,
                             "country": "Somalia",
-                            "courier": "Somali Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/somalia.html",
+                            "courier": "Somali Post",
                         },
                     ),
                     (
@@ -2012,8 +2073,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.postoffice.co.za/ContactUs/postalcode.html",
                             "country": "South Africa",
-                            "courier": "South African Post Office",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/south-africa.html",
+                            "courier": "South African Post Office",
                         },
                     ),
                     (
@@ -2021,8 +2082,8 @@ DEFINITIONS = [
                         {
                             "courier_url": None,
                             "country": "South Sudan (Rep.)",
-                            "courier": "Minister of Telecommunication and Postal Services",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/south-sudan-rep.html",
+                            "courier": "Minister of Telecommunication and Postal Services",
                         },
                     ),
                     (
@@ -2030,8 +2091,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.correos.es/ss/Satellite/site/pagina-buscador_codigos_postales/sidioma=es_ES",
                             "country": "Spain",
-                            "courier": "Correos y Telégrafos",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/spain.html",
+                            "courier": "Correos y Telégrafos",
                         },
                     ),
                     (
@@ -2039,8 +2100,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.slpost.gov.lk/",
                             "country": "Sri Lanka",
-                            "courier": "Sri Lanka Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/sri-lanka.html",
+                            "courier": "Sri Lanka Post",
                         },
                     ),
                     (
@@ -2048,8 +2109,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://sudapost.sd/index.php/en/",
                             "country": "Sudan",
-                            "courier": "Sudapost",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/sudan.html",
+                            "courier": "Sudapost",
                         },
                     ),
                     (
@@ -2057,8 +2118,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.surpost.com/surpost2/index.php",
                             "country": "Suriname",
-                            "courier": "SURPOST",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/suriname.html",
+                            "courier": "SURPOST",
                         },
                     ),
                     (
@@ -2066,8 +2127,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.sptc.co.sz/swazipost/codes.php",
                             "country": "Swaziland",
-                            "courier": "Swaziland Posts & Telecommunications Corporation",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/swaziland.html",
+                            "courier": "Swaziland Posts & Telecommunications Corporation",
                         },
                     ),
                     (
@@ -2075,8 +2136,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.posten.se/oldurls/old_postnummersok.jspv",
                             "country": "Sweden",
-                            "courier": "Posten Sweden Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/sweden.html",
+                            "courier": "Posten Sweden Post",
                         },
                     ),
                     (
@@ -2084,8 +2145,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.swisspost.ch/post-startseite.htm",
                             "country": "Switzerland",
-                            "courier": "La Poste Suisse",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/switzerland.html",
+                            "courier": "La Poste Suisse",
                         },
                     ),
                     (
@@ -2093,8 +2154,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.syrianpost.gov.sy/",
                             "country": "Syrian Arab Rep.",
-                            "courier": "Syrian Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/syrian-arab-rep.html",
+                            "courier": "Syrian Post",
                         },
                     ),
                     (
@@ -2102,8 +2163,8 @@ DEFINITIONS = [
                         {
                             "courier_url": None,
                             "country": "Tajikistan",
-                            "courier": "Tajikistan’s communications service agency",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/eastern-europe-and-northern-asia/tajikistan.html",
+                            "courier": "Tajikistan’s communications service agency",
                         },
                     ),
                     (
@@ -2111,8 +2172,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.posta.co.tz/",
                             "country": "Tanzania (United Rep.)",
-                            "courier": "Tanzania Posts Corporation",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/tanzania-united-rep.html",
+                            "courier": "Tanzania Posts Corporation",
                         },
                     ),
                     (
@@ -2120,8 +2181,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.thailandpost.com/search.php",
                             "country": "Thailand",
-                            "courier": "Thailand Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/thailand.html",
+                            "courier": "Thailand Post",
                         },
                     ),
                     (
@@ -2129,8 +2190,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.posta.mk/pravilno_adresiranje.html",
                             "country": "The former Yugoslav Republic of Macedonia",
-                            "courier": "Macedonian Post & Telecommunications",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/eastern-europe-and-northern-asia/the-former-yugoslav-republic-of-macedonia.html",
+                            "courier": "Macedonian Post & Telecommunications",
                         },
                     ),
                     (
@@ -2138,8 +2199,8 @@ DEFINITIONS = [
                         {
                             "courier_url": None,
                             "country": "Timor-Leste (Dem. Rep.)",
-                            "courier": "Correios de Timor Leste",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/timor-leste-dem-rep.html",
+                            "courier": "Correios de Timor Leste",
                         },
                     ),
                     (
@@ -2147,8 +2208,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.laposte.tg/",
                             "country": "Togo",
-                            "courier": "La Poste du Togo",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/togo.html",
+                            "courier": "La Poste du Togo",
                         },
                     ),
                     (
@@ -2156,8 +2217,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://tongapost.to/",
                             "country": "Tonga (including Niuafo'ou)",
-                            "courier": "Tonga Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/tonga-including-niuafoou.html",
+                            "courier": "Tonga Post",
                         },
                     ),
                     (
@@ -2165,8 +2226,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.ttpost.net/",
                             "country": "Trinidad and Tobago",
-                            "courier": "Trinidad and Tobago Postal Corporation",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/trinidad-and-tobago.html",
+                            "courier": "Trinidad and Tobago Postal Corporation",
                         },
                     ),
                     (
@@ -2174,8 +2235,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.poste.tn/codes.php",
                             "country": "Tunisia",
-                            "courier": "La Poste Tunisienne",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/tunisia.html",
+                            "courier": "La Poste Tunisienne",
                         },
                     ),
                     (
@@ -2183,8 +2244,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://postakodu.ptt.gov.tr/",
                             "country": "Turkey",
-                            "courier": "Turkey Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/turkey.html",
+                            "courier": "Turkey Post",
                         },
                     ),
                     (
@@ -2192,8 +2253,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.turkmenpost.gov.tm/about_index.php",
                             "country": "Turkmenistan",
-                            "courier": "Turkmenpost",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/eastern-europe-and-northern-asia/turkmenistan.html",
+                            "courier": "Turkmenpost",
                         },
                     ),
                     (
@@ -2201,8 +2262,8 @@ DEFINITIONS = [
                         {
                             "courier_url": None,
                             "country": "Tuvalu",
-                            "courier": "Tuvalu Philatelic Bureau",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/tuvalu.html",
+                            "courier": "Tuvalu Philatelic Bureau",
                         },
                     ),
                     (
@@ -2210,8 +2271,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.ugapost.co.ug/",
                             "country": "Uganda",
-                            "courier": "Posta Uganda",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/uganda.html",
+                            "courier": "Posta Uganda",
                         },
                     ),
                     (
@@ -2219,8 +2280,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://services.ukrposhta.com/postindex_new/default.aspx?lang=en",
                             "country": "Ukraine",
-                            "courier": "Ukrposhta",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/eastern-europe-and-northern-asia/ukraine.html",
+                            "courier": "Ukrposhta",
                         },
                     ),
                     (
@@ -2228,8 +2289,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.emiratespost.com/content/english/index.jsp;jsessionid=35fbe352a6c441a491929d81d54fa0c6",
                             "country": "United Arab Emirates",
-                            "courier": "Emirates Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/united-arab-emirates.html",
+                            "courier": "Emirates Post",
                         },
                     ),
                     (
@@ -2237,8 +2298,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://zip4.usps.com/zip4/welcome.jsp",
                             "country": "United States of America",
-                            "courier": "United States Postal Service",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/united-states-of-america.html",
+                            "courier": "United States Postal Service",
                         },
                     ),
                     (
@@ -2246,8 +2307,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.correo.com.uy/index.asp?codPag=codPost&switchMapa=codPost",
                             "country": "Uruguay",
-                            "courier": "Correo Uruguayo",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/uruguay.html",
+                            "courier": "Correo Uruguayo",
                         },
                     ),
                     (
@@ -2255,8 +2316,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.pochta.uz/index.php/en/postal-indexes/9",
                             "country": "Uzbekistan",
-                            "courier": "Post of Uzbekistan",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/eastern-europe-and-northern-asia/uzbekistan.html",
+                            "courier": "Post of Uzbekistan",
                         },
                     ),
                     (
@@ -2264,8 +2325,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.vanuatupost.vu/",
                             "country": "Vanuatu",
-                            "courier": "Vanuatu Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/vanuatu.html",
+                            "courier": "Vanuatu Post",
                         },
                     ),
                     (
@@ -2273,8 +2334,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.vaticanstate.va/EN/Services/Philatelic_and_Numismatic_Office/",
                             "country": "Vatican",
-                            "courier": "Vatican post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/western-europe/vatican.html",
+                            "courier": "Vatican post",
                         },
                     ),
                     (
@@ -2282,8 +2343,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.ipostel.gob.ve/nlinea/codigo_postal.php",
                             "country": "Venezuela",
-                            "courier": "IPOSTEL – Instituto Postal Telegráfico de Venezuela",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/americas/venezuela.html",
+                            "courier": "IPOSTEL – Instituto Postal Telegráfico de Venezuela",
                         },
                     ),
                     (
@@ -2291,8 +2352,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://postcode.vnpost.vn/services/search.aspx",
                             "country": "Viet Nam",
-                            "courier": "VNPT – Vietnam Posts and Telecommunications Group",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/viet-nam.html",
+                            "courier": "VNPT – Vietnam Posts and Telecommunications Group",
                         },
                     ),
                     (
@@ -2300,8 +2361,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.post.ye/",
                             "country": "Yemen",
-                            "courier": "Yemen Post",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/southern-asia-and-oceania/yemen.html",
+                            "courier": "Yemen Post",
                         },
                     ),
                     (
@@ -2309,8 +2370,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.zampost.com.zm/",
                             "country": "Zambia",
-                            "courier": "Zambia Postal Services Corporation (ZAMPOST)",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/zambia.html",
+                            "courier": "Zambia Postal Services Corporation (ZAMPOST)",
                         },
                     ),
                     (
@@ -2318,8 +2379,8 @@ DEFINITIONS = [
                         {
                             "courier_url": "http://www.zimpost.co.zw/",
                             "country": "Zimbabwe",
-                            "courier": "Zimpost – Zimbabwe Posts",
                             "upu_reference_url": "http://www.upu.int/en/the-upu/member-countries/africa/zimbabwe.html",
+                            "courier": "Zimpost – Zimbabwe Posts",
                         },
                     ),
                 ],
@@ -2371,76 +2432,76 @@ DEFINITIONS = [
                 value_matchers=[
                     (
                         ExactValueMatcher(value="101"),
-                        {"description": "normal parcel", "name": "D"},
+                        {"name": "D", "description": "normal parcel"},
                     ),
                     (
                         ExactValueMatcher(value="102"),
                         {
-                            "description": "normal parcel, hazardous goods",
                             "name": "D-HAZ",
+                            "description": "normal parcel, hazardous goods",
                         },
                     ),
                     (
                         ExactValueMatcher(value="105"),
-                        {"description": "normal parcel, ex works", "name": "D-EXW"},
+                        {"name": "D-EXW", "description": "normal parcel, ex works"},
                     ),
                     (
                         ExactValueMatcher(value="106"),
                         {
-                            "description": "normal parcel, ex works, hazardous goods",
                             "name": "D-EXW-HAZ",
+                            "description": "normal parcel, ex works, hazardous goods",
                         },
                     ),
                     (
                         ExactValueMatcher(value="109"),
-                        {"description": "normal parcel, C.O.D.", "name": "D-COD"},
+                        {"name": "D-COD", "description": "normal parcel, C.O.D."},
                     ),
                     (
                         ExactValueMatcher(value="110"),
                         {
-                            "description": "normal parcel, C.O.D., hazardous goods",
                             "name": "D-COD-HAZ",
+                            "description": "normal parcel, C.O.D., hazardous goods",
                         },
                     ),
                     (
                         ExactValueMatcher(value="113"),
-                        {"description": "normal parcel, exchange", "name": "D-SWAP"},
+                        {"name": "D-SWAP", "description": "normal parcel, exchange"},
                     ),
                     (
                         ExactValueMatcher(value="136"),
-                        {"description": "small parcel", "name": "D"},
+                        {"name": "D", "description": "small parcel"},
                     ),
                     (
                         ExactValueMatcher(value="154"),
-                        {"description": "PARCELLetter", "name": "PARCELLetter"},
+                        {"name": "PARCELLetter", "description": "PARCELLetter"},
                     ),
                     (
                         ExactValueMatcher(value="155"),
-                        {"description": "Guarantee", "name": "PM2"},
+                        {"name": "PM2", "description": "Guarantee"},
                     ),
                     (
                         ExactValueMatcher(value="161"),
-                        {"description": "Guarantee, C.O.D.", "name": "PM2-COD"},
+                        {"name": "PM2-COD", "description": "Guarantee, C.O.D."},
                     ),
                     (
                         ExactValueMatcher(value="179"),
-                        {"description": "DPD 10:00", "name": "AM1"},
+                        {"name": "AM1", "description": "DPD 10:00"},
                     ),
                     (
                         ExactValueMatcher(value="191"),
-                        {"description": "DPD 10:00, C.O.D.", "name": "AM1-COD"},
+                        {"name": "AM1-COD", "description": "DPD 10:00, C.O.D."},
                     ),
                     (
                         ExactValueMatcher(value="225"),
-                        {"description": "DPD 12:00", "name": "AM2"},
+                        {"name": "AM2", "description": "DPD 12:00"},
                     ),
                     (
                         ExactValueMatcher(value="237"),
-                        {"description": "DPD 12:00, C.O.D.", "name": "AM2-COD"},
+                        {"name": "AM2-COD", "description": "DPD 12:00, C.O.D."},
                     ),
                     (
                         ExactValueMatcher(value="350"),
-                        {"description": "DPD 8:30", "name": "AM0"},
+                        {"name": "AM0", "description": "DPD 8:30"},
                     ),
                 ],
             ),
@@ -2451,2000 +2512,2000 @@ DEFINITIONS = [
                     (
                         ExactValueMatcher(value="818"),
                         {
-                            "country_short_code": "EG",
                             "country_code": "EGY",
+                            "country_short_code": "EG",
                             "country": "Aegypten",
                         },
                     ),
                     (
                         ExactValueMatcher(value="226"),
                         {
-                            "country_short_code": "GQ",
                             "country_code": "GNQ",
+                            "country_short_code": "GQ",
                             "country": "Aequatorial-Guinea",
                         },
                     ),
                     (
                         ExactValueMatcher(value="231"),
                         {
-                            "country_short_code": "ET",
                             "country_code": "ETH",
+                            "country_short_code": "ET",
                             "country": "Aethiopien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="004"),
                         {
-                            "country_short_code": "AF",
                             "country_code": "AFG",
+                            "country_short_code": "AF",
                             "country": "Afghanistan",
                         },
                     ),
                     (
                         ExactValueMatcher(value="248"),
                         {
-                            "country_short_code": "AX",
                             "country_code": "ALA",
+                            "country_short_code": "AX",
                             "country": "Aland-Inseln",
                         },
                     ),
                     (
                         ExactValueMatcher(value="008"),
                         {
-                            "country_short_code": "AL",
                             "country_code": "ALB",
+                            "country_short_code": "AL",
                             "country": "Albanien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="012"),
                         {
-                            "country_short_code": "DZ",
                             "country_code": "DZA",
+                            "country_short_code": "DZ",
                             "country": "Algerien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="016"),
                         {
-                            "country_short_code": "AS",
                             "country_code": "ASM",
+                            "country_short_code": "AS",
                             "country": "Amerikanisch-Samoa",
                         },
                     ),
                     (
                         ExactValueMatcher(value="020"),
                         {
-                            "country_short_code": "AD",
                             "country_code": "AND",
+                            "country_short_code": "AD",
                             "country": "Andorra",
                         },
                     ),
                     (
                         ExactValueMatcher(value="024"),
                         {
-                            "country_short_code": "AO",
                             "country_code": "AGO",
+                            "country_short_code": "AO",
                             "country": "Angola",
                         },
                     ),
                     (
                         ExactValueMatcher(value="660"),
                         {
-                            "country_short_code": "AI",
                             "country_code": "AIA",
+                            "country_short_code": "AI",
                             "country": "Anguilla",
                         },
                     ),
                     (
                         ExactValueMatcher(value="010"),
                         {
-                            "country_short_code": "AQ",
                             "country_code": "ATA",
+                            "country_short_code": "AQ",
                             "country": "Antarctica",
                         },
                     ),
                     (
                         ExactValueMatcher(value="028"),
                         {
-                            "country_short_code": "AG",
                             "country_code": "ATG",
+                            "country_short_code": "AG",
                             "country": "Antigua & Barbuda",
                         },
                     ),
                     (
                         ExactValueMatcher(value="032"),
                         {
-                            "country_short_code": "AR",
                             "country_code": "ARG",
+                            "country_short_code": "AR",
                             "country": "Argentinien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="051"),
                         {
-                            "country_short_code": "AM",
                             "country_code": "ARM",
+                            "country_short_code": "AM",
                             "country": "Armenien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="533"),
                         {
-                            "country_short_code": "AW",
                             "country_code": "ABW",
+                            "country_short_code": "AW",
                             "country": "Aruba",
                         },
                     ),
                     (
                         ExactValueMatcher(value="031"),
                         {
-                            "country_short_code": "AZ",
                             "country_code": "AZE",
+                            "country_short_code": "AZ",
                             "country": "Aserbaidschan",
                         },
                     ),
                     (
                         ExactValueMatcher(value="036"),
                         {
-                            "country_short_code": "AU",
                             "country_code": "AUS",
+                            "country_short_code": "AU",
                             "country": "Australien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="044"),
                         {
-                            "country_short_code": "BS",
                             "country_code": "BHS",
+                            "country_short_code": "BS",
                             "country": "Bahamas",
                         },
                     ),
                     (
                         ExactValueMatcher(value="048"),
                         {
-                            "country_short_code": "BH",
                             "country_code": "BHR",
+                            "country_short_code": "BH",
                             "country": "Bahrain",
                         },
                     ),
                     (
                         ExactValueMatcher(value="050"),
                         {
-                            "country_short_code": "BD",
                             "country_code": "BGD",
+                            "country_short_code": "BD",
                             "country": "Bangladesh",
                         },
                     ),
                     (
                         ExactValueMatcher(value="052"),
                         {
-                            "country_short_code": "BB",
                             "country_code": "BRB",
+                            "country_short_code": "BB",
                             "country": "Barbados",
                         },
                     ),
                     (
                         ExactValueMatcher(value="056"),
                         {
-                            "country_short_code": "BE",
                             "country_code": "BEL",
+                            "country_short_code": "BE",
                             "country": "Belgien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="084"),
                         {
-                            "country_short_code": "BZ",
                             "country_code": "BLZ",
+                            "country_short_code": "BZ",
                             "country": "Belize",
                         },
                     ),
                     (
                         ExactValueMatcher(value="204"),
                         {
-                            "country_short_code": "BJ",
                             "country_code": "BEN",
+                            "country_short_code": "BJ",
                             "country": "Benin",
                         },
                     ),
                     (
                         ExactValueMatcher(value="060"),
                         {
-                            "country_short_code": "BM",
                             "country_code": "BMU",
+                            "country_short_code": "BM",
                             "country": "Bermudas",
                         },
                     ),
                     (
                         ExactValueMatcher(value="064"),
                         {
-                            "country_short_code": "BT",
                             "country_code": "BTN",
+                            "country_short_code": "BT",
                             "country": "Bhutan",
                         },
                     ),
                     (
                         ExactValueMatcher(value="068"),
                         {
-                            "country_short_code": "BO",
                             "country_code": "BOL",
+                            "country_short_code": "BO",
                             "country": "Bolivien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="535"),
                         {
-                            "country_short_code": "BQ",
                             "country_code": "BES",
+                            "country_short_code": "BQ",
                             "country": "Bonaire, Sint Eustatius und Saba",
                         },
                     ),
                     (
                         ExactValueMatcher(value="070"),
                         {
-                            "country_short_code": "BA",
                             "country_code": "BIH",
+                            "country_short_code": "BA",
                             "country": "Bosnien & Herzegowina",
                         },
                     ),
                     (
                         ExactValueMatcher(value="072"),
                         {
-                            "country_short_code": "BW",
                             "country_code": "BWA",
+                            "country_short_code": "BW",
                             "country": "Botswana",
                         },
                     ),
                     (
                         ExactValueMatcher(value="074"),
                         {
-                            "country_short_code": "BV",
                             "country_code": "BVT",
+                            "country_short_code": "BV",
                             "country": "Bouvet-Insel",
                         },
                     ),
                     (
                         ExactValueMatcher(value="076"),
                         {
-                            "country_short_code": "BR",
                             "country_code": "BRA",
+                            "country_short_code": "BR",
                             "country": "Brasilien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="086"),
                         {
-                            "country_short_code": "IO",
                             "country_code": "IOT",
+                            "country_short_code": "IO",
                             "country": "British Indian Ocean Territory",
                         },
                     ),
                     (
                         ExactValueMatcher(value="096"),
                         {
-                            "country_short_code": "BN",
                             "country_code": "BRN",
+                            "country_short_code": "BN",
                             "country": "Brunei Darussalam",
                         },
                     ),
                     (
                         ExactValueMatcher(value="100"),
                         {
-                            "country_short_code": "BG",
                             "country_code": "BGR",
+                            "country_short_code": "BG",
                             "country": "Bulgarien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="854"),
                         {
-                            "country_short_code": "BF",
                             "country_code": "BFA",
+                            "country_short_code": "BF",
                             "country": "Burkina Faso",
                         },
                     ),
                     (
                         ExactValueMatcher(value="108"),
                         {
-                            "country_short_code": "BI",
                             "country_code": "BDI",
+                            "country_short_code": "BI",
                             "country": "Burundi",
                         },
                     ),
                     (
                         ExactValueMatcher(value="136"),
                         {
-                            "country_short_code": "KY",
                             "country_code": "CYM",
+                            "country_short_code": "KY",
                             "country": "Cayman-Inseln",
                         },
                     ),
                     (
                         ExactValueMatcher(value="152"),
                         {
-                            "country_short_code": "CL",
                             "country_code": "CHL",
+                            "country_short_code": "CL",
                             "country": "Chile",
                         },
                     ),
                     (
                         ExactValueMatcher(value="156"),
                         {
-                            "country_short_code": "CN",
                             "country_code": "CHN",
+                            "country_short_code": "CN",
                             "country": "China",
                         },
                     ),
                     (
                         ExactValueMatcher(value="184"),
                         {
-                            "country_short_code": "CK",
                             "country_code": "COK",
+                            "country_short_code": "CK",
                             "country": "Cook Inseln",
                         },
                     ),
                     (
                         ExactValueMatcher(value="188"),
                         {
-                            "country_short_code": "CR",
                             "country_code": "CRI",
+                            "country_short_code": "CR",
                             "country": "Costa Rica",
                         },
                     ),
                     (
                         ExactValueMatcher(value="531"),
                         {
-                            "country_short_code": "CW",
                             "country_code": "CUW",
+                            "country_short_code": "CW",
                             "country": "Curacao",
                         },
                     ),
                     (
                         ExactValueMatcher(value="208"),
                         {
-                            "country_short_code": "DK",
                             "country_code": "DNK",
+                            "country_short_code": "DK",
                             "country": "Daenemark",
                         },
                     ),
                     (
                         ExactValueMatcher(value="276"),
                         {
-                            "country_short_code": "DE",
                             "country_code": "DEU",
+                            "country_short_code": "DE",
                             "country": "Deutschland",
                         },
                     ),
                     (
                         ExactValueMatcher(value="212"),
                         {
-                            "country_short_code": "DM",
                             "country_code": "DMA",
+                            "country_short_code": "DM",
                             "country": "Dominica",
                         },
                     ),
                     (
                         ExactValueMatcher(value="214"),
                         {
-                            "country_short_code": "DO",
                             "country_code": "DOM",
+                            "country_short_code": "DO",
                             "country": "Dominikanische Republik",
                         },
                     ),
                     (
                         ExactValueMatcher(value="262"),
                         {
-                            "country_short_code": "DJ",
                             "country_code": "DJI",
+                            "country_short_code": "DJ",
                             "country": "Dschibuti",
                         },
                     ),
                     (
                         ExactValueMatcher(value="218"),
                         {
-                            "country_short_code": "EC",
                             "country_code": "ECU",
+                            "country_short_code": "EC",
                             "country": "Ecuador",
                         },
                     ),
                     (
                         ExactValueMatcher(value="222"),
                         {
-                            "country_short_code": "SV",
                             "country_code": "SLV",
+                            "country_short_code": "SV",
                             "country": "El Salvador",
                         },
                     ),
                     (
                         ExactValueMatcher(value="384"),
                         {
-                            "country_short_code": "CI",
                             "country_code": "CIV",
+                            "country_short_code": "CI",
                             "country": "Elfenbeinkueste",
                         },
                     ),
                     (
                         ExactValueMatcher(value="232"),
                         {
-                            "country_short_code": "ER",
                             "country_code": "ERI",
+                            "country_short_code": "ER",
                             "country": "Eritrea",
                         },
                     ),
                     (
                         ExactValueMatcher(value="233"),
                         {
-                            "country_short_code": "EE",
                             "country_code": "EST",
+                            "country_short_code": "EE",
                             "country": "Estland",
                         },
                     ),
                     (
                         ExactValueMatcher(value="234"),
                         {
-                            "country_short_code": "FO",
                             "country_code": "FRO",
+                            "country_short_code": "FO",
                             "country": "Faeroer Inseln",
                         },
                     ),
                     (
                         ExactValueMatcher(value="238"),
                         {
-                            "country_short_code": "FK",
                             "country_code": "FLK",
+                            "country_short_code": "FK",
                             "country": "Falkland Inseln",
                         },
                     ),
                     (
                         ExactValueMatcher(value="242"),
                         {
-                            "country_short_code": "FJ",
                             "country_code": "FJI",
+                            "country_short_code": "FJ",
                             "country": "Fidschi",
                         },
                     ),
                     (
                         ExactValueMatcher(value="246"),
                         {
-                            "country_short_code": "FI",
                             "country_code": "FIN",
+                            "country_short_code": "FI",
                             "country": "Finnland",
                         },
                     ),
                     (
                         ExactValueMatcher(value="250"),
                         {
-                            "country_short_code": "FR",
                             "country_code": "FRA",
+                            "country_short_code": "FR",
                             "country": "Frankreich",
                         },
                     ),
                     (
                         ExactValueMatcher(value="260"),
                         {
-                            "country_short_code": "TF",
                             "country_code": "ATF",
+                            "country_short_code": "TF",
                             "country": "Franzoesische Sued- und Antarktisterritorien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="258"),
                         {
-                            "country_short_code": "PF",
                             "country_code": "PYF",
+                            "country_short_code": "PF",
                             "country": "Franzoesisch-Polynesien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="266"),
                         {
-                            "country_short_code": "GA",
                             "country_code": "GAB",
+                            "country_short_code": "GA",
                             "country": "Gabun",
                         },
                     ),
                     (
                         ExactValueMatcher(value="270"),
                         {
-                            "country_short_code": "GM",
                             "country_code": "GMB",
+                            "country_short_code": "GM",
                             "country": "Gambia",
                         },
                     ),
                     (
                         ExactValueMatcher(value="268"),
                         {
-                            "country_short_code": "GE",
                             "country_code": "GEO",
+                            "country_short_code": "GE",
                             "country": "Georgien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="288"),
                         {
-                            "country_short_code": "GH",
                             "country_code": "GHA",
+                            "country_short_code": "GH",
                             "country": "Ghana",
                         },
                     ),
                     (
                         ExactValueMatcher(value="292"),
                         {
-                            "country_short_code": "GI",
                             "country_code": "GIB",
+                            "country_short_code": "GI",
                             "country": "Gibraltar",
                         },
                     ),
                     (
                         ExactValueMatcher(value="308"),
                         {
-                            "country_short_code": "GD",
                             "country_code": "GRD",
+                            "country_short_code": "GD",
                             "country": "Grenada",
                         },
                     ),
                     (
                         ExactValueMatcher(value="300"),
                         {
-                            "country_short_code": "GR",
                             "country_code": "GRC",
+                            "country_short_code": "GR",
                             "country": "Griechenland",
                         },
                     ),
                     (
                         ExactValueMatcher(value="304"),
                         {
-                            "country_short_code": "GL",
                             "country_code": "GRL",
+                            "country_short_code": "GL",
                             "country": "Groenland",
                         },
                     ),
                     (
                         ExactValueMatcher(value="826"),
                         {
-                            "country_short_code": "GB",
                             "country_code": "GBR",
+                            "country_short_code": "GB",
                             "country": "Grossbritannien & Nordirland",
                         },
                     ),
                     (
                         ExactValueMatcher(value="312"),
                         {
-                            "country_short_code": "GP",
                             "country_code": "GLP",
+                            "country_short_code": "GP",
                             "country": "Guadeloupe",
                         },
                     ),
                     (
                         ExactValueMatcher(value="316"),
                         {
-                            "country_short_code": "GU",
                             "country_code": "GUM",
+                            "country_short_code": "GU",
                             "country": "Guam",
                         },
                     ),
                     (
                         ExactValueMatcher(value="320"),
                         {
-                            "country_short_code": "GT",
                             "country_code": "GTM",
+                            "country_short_code": "GT",
                             "country": "Guatemala",
                         },
                     ),
                     (
                         ExactValueMatcher(value="831"),
                         {
-                            "country_short_code": "GG",
                             "country_code": "GGY",
+                            "country_short_code": "GG",
                             "country": "Guernsey",
                         },
                     ),
                     (
                         ExactValueMatcher(value="324"),
                         {
-                            "country_short_code": "GN",
                             "country_code": "GIN",
+                            "country_short_code": "GN",
                             "country": "Guinea",
                         },
                     ),
                     (
                         ExactValueMatcher(value="624"),
                         {
-                            "country_short_code": "GW",
                             "country_code": "GNB",
+                            "country_short_code": "GW",
                             "country": "Guinea-Bissau",
                         },
                     ),
                     (
                         ExactValueMatcher(value="328"),
                         {
-                            "country_short_code": "GY",
                             "country_code": "GUY",
+                            "country_short_code": "GY",
                             "country": "Guyana",
                         },
                     ),
                     (
                         ExactValueMatcher(value="254"),
                         {
-                            "country_short_code": "GF",
                             "country_code": "GUF",
+                            "country_short_code": "GF",
                             "country": "Guyana (Franzoesisch)",
                         },
                     ),
                     (
                         ExactValueMatcher(value="332"),
                         {
-                            "country_short_code": "HT",
                             "country_code": "HTI",
+                            "country_short_code": "HT",
                             "country": "Haiti",
                         },
                     ),
                     (
                         ExactValueMatcher(value="334"),
                         {
-                            "country_short_code": "HM",
                             "country_code": "HMD",
+                            "country_short_code": "HM",
                             "country": "Heard & Mc Donalds Inseln",
                         },
                     ),
                     (
                         ExactValueMatcher(value="340"),
                         {
-                            "country_short_code": "HN",
                             "country_code": "HND",
+                            "country_short_code": "HN",
                             "country": "Honduras",
                         },
                     ),
                     (
                         ExactValueMatcher(value="344"),
                         {
-                            "country_short_code": "HK",
                             "country_code": "HKG",
+                            "country_short_code": "HK",
                             "country": "Hong Kong",
                         },
                     ),
                     (
                         ExactValueMatcher(value="356"),
                         {
-                            "country_short_code": "IN",
                             "country_code": "IND",
+                            "country_short_code": "IN",
                             "country": "Indien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="360"),
                         {
-                            "country_short_code": "ID",
                             "country_code": "IDN",
+                            "country_short_code": "ID",
                             "country": "Indonesien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="364"),
                         {
-                            "country_short_code": "IR",
                             "country_code": "IRN",
+                            "country_short_code": "IR",
                             "country": "Iran",
                         },
                     ),
                     (
                         ExactValueMatcher(value="368"),
                         {
-                            "country_short_code": "IQ",
                             "country_code": "IRQ",
+                            "country_short_code": "IQ",
                             "country": "Iraq",
                         },
                     ),
                     (
                         ExactValueMatcher(value="372"),
                         {
-                            "country_short_code": "IE",
                             "country_code": "IRL",
+                            "country_short_code": "IE",
                             "country": "Irland",
                         },
                     ),
                     (
                         ExactValueMatcher(value="352"),
                         {
-                            "country_short_code": "IS",
                             "country_code": "ISL",
+                            "country_short_code": "IS",
                             "country": "Island",
                         },
                     ),
                     (
                         ExactValueMatcher(value="833"),
                         {
-                            "country_short_code": "IM",
                             "country_code": "IMN",
+                            "country_short_code": "IM",
                             "country": "Isle of Man",
                         },
                     ),
                     (
                         ExactValueMatcher(value="376"),
                         {
-                            "country_short_code": "IL",
                             "country_code": "ISR",
+                            "country_short_code": "IL",
                             "country": "Israel",
                         },
                     ),
                     (
                         ExactValueMatcher(value="380"),
                         {
-                            "country_short_code": "IT",
                             "country_code": "ITA",
+                            "country_short_code": "IT",
                             "country": "Italien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="388"),
                         {
-                            "country_short_code": "JM",
                             "country_code": "JAM",
+                            "country_short_code": "JM",
                             "country": "Jamaika",
                         },
                     ),
                     (
                         ExactValueMatcher(value="392"),
                         {
-                            "country_short_code": "JP",
                             "country_code": "JPN",
+                            "country_short_code": "JP",
                             "country": "Japan",
                         },
                     ),
                     (
                         ExactValueMatcher(value="887"),
                         {
-                            "country_short_code": "YE",
                             "country_code": "YEM",
+                            "country_short_code": "YE",
                             "country": "Jemen",
                         },
                     ),
                     (
                         ExactValueMatcher(value="832"),
                         {
-                            "country_short_code": "JE",
                             "country_code": "JEY",
+                            "country_short_code": "JE",
                             "country": "Jersey",
                         },
                     ),
                     (
                         ExactValueMatcher(value="400"),
                         {
-                            "country_short_code": "JO",
                             "country_code": "JOR",
+                            "country_short_code": "JO",
                             "country": "Jordanien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="092"),
                         {
-                            "country_short_code": "VG",
                             "country_code": "VGB",
+                            "country_short_code": "VG",
                             "country": "Jungferninseln (britisch)",
                         },
                     ),
                     (
                         ExactValueMatcher(value="116"),
                         {
-                            "country_short_code": "KH",
                             "country_code": "KHM",
+                            "country_short_code": "KH",
                             "country": "Kambodscha",
                         },
                     ),
                     (
                         ExactValueMatcher(value="120"),
                         {
-                            "country_short_code": "CM",
                             "country_code": "CMR",
+                            "country_short_code": "CM",
                             "country": "Kamerun",
                         },
                     ),
                     (
                         ExactValueMatcher(value="124"),
                         {
-                            "country_short_code": "CA",
                             "country_code": "CAN",
+                            "country_short_code": "CA",
                             "country": "Kanada",
                         },
                     ),
                     (
                         ExactValueMatcher(value="991"),
                         {
-                            "country_short_code": "IC",
                             "country_code": "ISC",
+                            "country_short_code": "IC",
                             "country": "Kanarische Inseln",
                         },
                     ),
                     (
                         ExactValueMatcher(value="132"),
                         {
-                            "country_short_code": "CV",
                             "country_code": "CPV",
+                            "country_short_code": "CV",
                             "country": "Kapverdische Inseln",
                         },
                     ),
                     (
                         ExactValueMatcher(value="583"),
                         {
-                            "country_short_code": "FM",
                             "country_code": "FSM",
+                            "country_short_code": "FM",
                             "country": "Karolinen Inseln",
                         },
                     ),
                     (
                         ExactValueMatcher(value="398"),
                         {
-                            "country_short_code": "KZ",
                             "country_code": "KAZ",
+                            "country_short_code": "KZ",
                             "country": "Kasachstan",
                         },
                     ),
                     (
                         ExactValueMatcher(value="634"),
                         {
-                            "country_short_code": "QA",
                             "country_code": "QAT",
+                            "country_short_code": "QA",
                             "country": "Katar",
                         },
                     ),
                     (
                         ExactValueMatcher(value="404"),
                         {
-                            "country_short_code": "KE",
                             "country_code": "KEN",
+                            "country_short_code": "KE",
                             "country": "Kenia",
                         },
                     ),
                     (
                         ExactValueMatcher(value="417"),
                         {
-                            "country_short_code": "KG",
                             "country_code": "KGZ",
+                            "country_short_code": "KG",
                             "country": "Kirgistan",
                         },
                     ),
                     (
                         ExactValueMatcher(value="296"),
                         {
-                            "country_short_code": "KI",
                             "country_code": "KIR",
+                            "country_short_code": "KI",
                             "country": "Kiribati",
                         },
                     ),
                     (
                         ExactValueMatcher(value="581"),
                         {
-                            "country_short_code": "UM",
                             "country_code": "UMI",
+                            "country_short_code": "UM",
                             "country": "Kleine vorgelagerte Inseln Vereinigter Staaten",
                         },
                     ),
                     (
                         ExactValueMatcher(value="166"),
                         {
-                            "country_short_code": "CC",
                             "country_code": "CCK",
+                            "country_short_code": "CC",
                             "country": "Kokos Inseln",
                         },
                     ),
                     (
                         ExactValueMatcher(value="170"),
                         {
-                            "country_short_code": "CO",
                             "country_code": "COL",
+                            "country_short_code": "CO",
                             "country": "Kolumbien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="174"),
                         {
-                            "country_short_code": "KM",
                             "country_code": "COM",
+                            "country_short_code": "KM",
                             "country": "Komoren",
                         },
                     ),
                     (
                         ExactValueMatcher(value="178"),
                         {
-                            "country_short_code": "CG",
                             "country_code": "COG",
+                            "country_short_code": "CG",
                             "country": "Kongo",
                         },
                     ),
                     (
                         ExactValueMatcher(value="180"),
                         {
-                            "country_short_code": "CD",
                             "country_code": "COD",
+                            "country_short_code": "CD",
                             "country": "Kongo, Dem. Rep.",
                         },
                     ),
                     (
                         ExactValueMatcher(value="191"),
                         {
-                            "country_short_code": "HR",
                             "country_code": "HRV",
+                            "country_short_code": "HR",
                             "country": "Kroatien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="192"),
                         {
-                            "country_short_code": "CU",
                             "country_code": "CUB",
+                            "country_short_code": "CU",
                             "country": "Kuba",
                         },
                     ),
                     (
                         ExactValueMatcher(value="414"),
                         {
-                            "country_short_code": "KW",
                             "country_code": "KWT",
+                            "country_short_code": "KW",
                             "country": "Kuwait",
                         },
                     ),
                     (
                         ExactValueMatcher(value="418"),
                         {
-                            "country_short_code": "LA",
                             "country_code": "LAO",
+                            "country_short_code": "LA",
                             "country": "Laos",
                         },
                     ),
                     (
                         ExactValueMatcher(value="426"),
                         {
-                            "country_short_code": "LS",
                             "country_code": "LSO",
+                            "country_short_code": "LS",
                             "country": "Lesotho",
                         },
                     ),
                     (
                         ExactValueMatcher(value="428"),
                         {
-                            "country_short_code": "LV",
                             "country_code": "LVA",
+                            "country_short_code": "LV",
                             "country": "Lettland",
                         },
                     ),
                     (
                         ExactValueMatcher(value="422"),
                         {
-                            "country_short_code": "LB",
                             "country_code": "LBN",
+                            "country_short_code": "LB",
                             "country": "Libanon",
                         },
                     ),
                     (
                         ExactValueMatcher(value="430"),
                         {
-                            "country_short_code": "LR",
                             "country_code": "LBR",
+                            "country_short_code": "LR",
                             "country": "Liberia",
                         },
                     ),
                     (
                         ExactValueMatcher(value="434"),
                         {
-                            "country_short_code": "LY",
                             "country_code": "LBY",
+                            "country_short_code": "LY",
                             "country": "Libyen",
                         },
                     ),
                     (
                         ExactValueMatcher(value="438"),
                         {
-                            "country_short_code": "LI",
                             "country_code": "LIE",
+                            "country_short_code": "LI",
                             "country": "Liechtenstein",
                         },
                     ),
                     (
                         ExactValueMatcher(value="440"),
                         {
-                            "country_short_code": "LT",
                             "country_code": "LTU",
+                            "country_short_code": "LT",
                             "country": "Litauen",
                         },
                     ),
                     (
                         ExactValueMatcher(value="442"),
                         {
-                            "country_short_code": "LU",
                             "country_code": "LUX",
+                            "country_short_code": "LU",
                             "country": "Luxemburg",
                         },
                     ),
                     (
                         ExactValueMatcher(value="446"),
                         {
-                            "country_short_code": "MO",
                             "country_code": "MAC",
+                            "country_short_code": "MO",
                             "country": "Macao",
                         },
                     ),
                     (
                         ExactValueMatcher(value="450"),
                         {
-                            "country_short_code": "MG",
                             "country_code": "MDG",
+                            "country_short_code": "MG",
                             "country": "Madagaskar",
                         },
                     ),
                     (
                         ExactValueMatcher(value="454"),
                         {
-                            "country_short_code": "MW",
                             "country_code": "MWI",
+                            "country_short_code": "MW",
                             "country": "Malawi",
                         },
                     ),
                     (
                         ExactValueMatcher(value="458"),
                         {
-                            "country_short_code": "MY",
                             "country_code": "MYS",
+                            "country_short_code": "MY",
                             "country": "Malaysia",
                         },
                     ),
                     (
                         ExactValueMatcher(value="462"),
                         {
-                            "country_short_code": "MV",
                             "country_code": "MDV",
+                            "country_short_code": "MV",
                             "country": "Malediven",
                         },
                     ),
                     (
                         ExactValueMatcher(value="466"),
                         {
-                            "country_short_code": "ML",
                             "country_code": "MLI",
+                            "country_short_code": "ML",
                             "country": "Mali",
                         },
                     ),
                     (
                         ExactValueMatcher(value="470"),
                         {
-                            "country_short_code": "MT",
                             "country_code": "MLT",
+                            "country_short_code": "MT",
                             "country": "Malta",
                         },
                     ),
                     (
                         ExactValueMatcher(value="504"),
                         {
-                            "country_short_code": "MA",
                             "country_code": "MAR",
+                            "country_short_code": "MA",
                             "country": "Marokko",
                         },
                     ),
                     (
                         ExactValueMatcher(value="584"),
                         {
-                            "country_short_code": "MH",
                             "country_code": "MHL",
+                            "country_short_code": "MH",
                             "country": "Marshall Inseln",
                         },
                     ),
                     (
                         ExactValueMatcher(value="474"),
                         {
-                            "country_short_code": "MQ",
                             "country_code": "MTQ",
+                            "country_short_code": "MQ",
                             "country": "Martinique",
                         },
                     ),
                     (
                         ExactValueMatcher(value="478"),
                         {
-                            "country_short_code": "MR",
                             "country_code": "MRT",
+                            "country_short_code": "MR",
                             "country": "Mauretanien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="480"),
                         {
-                            "country_short_code": "MU",
                             "country_code": "MUS",
+                            "country_short_code": "MU",
                             "country": "Mauritius",
                         },
                     ),
                     (
                         ExactValueMatcher(value="175"),
                         {
-                            "country_short_code": "YT",
                             "country_code": "MYT",
+                            "country_short_code": "YT",
                             "country": "Mayotte",
                         },
                     ),
                     (
                         ExactValueMatcher(value="807"),
                         {
-                            "country_short_code": "MK",
                             "country_code": "MKD",
+                            "country_short_code": "MK",
                             "country": "Mazedonien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="484"),
                         {
-                            "country_short_code": "MX",
                             "country_code": "MEX",
+                            "country_short_code": "MX",
                             "country": "Mexiko",
                         },
                     ),
                     (
                         ExactValueMatcher(value="498"),
                         {
-                            "country_short_code": "MD",
                             "country_code": "MDA",
+                            "country_short_code": "MD",
                             "country": "Moldawien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="492"),
                         {
-                            "country_short_code": "MC",
                             "country_code": "MCO",
+                            "country_short_code": "MC",
                             "country": "Monaco",
                         },
                     ),
                     (
                         ExactValueMatcher(value="496"),
                         {
-                            "country_short_code": "MN",
                             "country_code": "MNG",
+                            "country_short_code": "MN",
                             "country": "Mongolei",
                         },
                     ),
                     (
                         ExactValueMatcher(value="499"),
                         {
-                            "country_short_code": "ME",
                             "country_code": "MNE",
+                            "country_short_code": "ME",
                             "country": "Montenegro",
                         },
                     ),
                     (
                         ExactValueMatcher(value="500"),
                         {
-                            "country_short_code": "MS",
                             "country_code": "MSR",
+                            "country_short_code": "MS",
                             "country": "Montserrat",
                         },
                     ),
                     (
                         ExactValueMatcher(value="508"),
                         {
-                            "country_short_code": "MZ",
                             "country_code": "MOZ",
+                            "country_short_code": "MZ",
                             "country": "Mosambik",
                         },
                     ),
                     (
                         ExactValueMatcher(value="104"),
                         {
-                            "country_short_code": "MM",
                             "country_code": "MMR",
+                            "country_short_code": "MM",
                             "country": "Myanmar",
                         },
                     ),
                     (
                         ExactValueMatcher(value="516"),
                         {
-                            "country_short_code": "NA",
                             "country_code": "NAM",
+                            "country_short_code": "NA",
                             "country": "Namibia",
                         },
                     ),
                     (
                         ExactValueMatcher(value="520"),
                         {
-                            "country_short_code": "NR",
                             "country_code": "NRU",
+                            "country_short_code": "NR",
                             "country": "Nauru",
                         },
                     ),
                     (
                         ExactValueMatcher(value="524"),
                         {
-                            "country_short_code": "NP",
                             "country_code": "NPL",
+                            "country_short_code": "NP",
                             "country": "Nepal",
                         },
                     ),
                     (
                         ExactValueMatcher(value="540"),
                         {
-                            "country_short_code": "NC",
                             "country_code": "NCL",
+                            "country_short_code": "NC",
                             "country": "Neukaledonien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="554"),
                         {
-                            "country_short_code": "NZ",
                             "country_code": "NZL",
+                            "country_short_code": "NZ",
                             "country": "Neuseeland",
                         },
                     ),
                     (
                         ExactValueMatcher(value="558"),
                         {
-                            "country_short_code": "NI",
                             "country_code": "NIC",
+                            "country_short_code": "NI",
                             "country": "Nicaragua",
                         },
                     ),
                     (
                         ExactValueMatcher(value="530"),
                         {
-                            "country_short_code": "AN",
                             "country_code": "ANT",
+                            "country_short_code": "AN",
                             "country": "Niederlaendische Antillen",
                         },
                     ),
                     (
                         ExactValueMatcher(value="528"),
                         {
-                            "country_short_code": "NL",
                             "country_code": "NLD",
+                            "country_short_code": "NL",
                             "country": "Niederlande",
                         },
                     ),
                     (
                         ExactValueMatcher(value="562"),
                         {
-                            "country_short_code": "NE",
                             "country_code": "NER",
+                            "country_short_code": "NE",
                             "country": "Niger",
                         },
                     ),
                     (
                         ExactValueMatcher(value="566"),
                         {
-                            "country_short_code": "NG",
                             "country_code": "NGA",
+                            "country_short_code": "NG",
                             "country": "Nigeria",
                         },
                     ),
                     (
                         ExactValueMatcher(value="570"),
                         {
-                            "country_short_code": "NU",
                             "country_code": "NIU",
+                            "country_short_code": "NU",
                             "country": "Niue",
                         },
                     ),
                     (
                         ExactValueMatcher(value="580"),
                         {
-                            "country_short_code": "MP",
                             "country_code": "MNP",
+                            "country_short_code": "MP",
                             "country": "Noerdliche Marianen",
                         },
                     ),
                     (
                         ExactValueMatcher(value="408"),
                         {
-                            "country_short_code": "KP",
                             "country_code": "PRK",
+                            "country_short_code": "KP",
                             "country": "Nordkorea",
                         },
                     ),
                     (
                         ExactValueMatcher(value="574"),
                         {
-                            "country_short_code": "NF",
                             "country_code": "NFK",
+                            "country_short_code": "NF",
                             "country": "Norfolk Inseln",
                         },
                     ),
                     (
                         ExactValueMatcher(value="578"),
                         {
-                            "country_short_code": "NO",
                             "country_code": "NOR",
+                            "country_short_code": "NO",
                             "country": "Norwegen",
                         },
                     ),
                     (
                         ExactValueMatcher(value="040"),
                         {
-                            "country_short_code": "AT",
                             "country_code": "AUT",
+                            "country_short_code": "AT",
                             "country": "Oesterreich",
                         },
                     ),
                     (
                         ExactValueMatcher(value="512"),
                         {
-                            "country_short_code": "OM",
                             "country_code": "OMN",
+                            "country_short_code": "OM",
                             "country": "Oman",
                         },
                     ),
                     (
                         ExactValueMatcher(value="626"),
                         {
-                            "country_short_code": "TL",
                             "country_code": "TLS",
+                            "country_short_code": "TL",
                             "country": "Osttimor",
                         },
                     ),
                     (
                         ExactValueMatcher(value="586"),
                         {
-                            "country_short_code": "PK",
                             "country_code": "PAK",
+                            "country_short_code": "PK",
                             "country": "Pakistan",
                         },
                     ),
                     (
                         ExactValueMatcher(value="275"),
                         {
-                            "country_short_code": "PS",
                             "country_code": "PSE",
+                            "country_short_code": "PS",
                             "country": "Palaestina",
                         },
                     ),
                     (
                         ExactValueMatcher(value="585"),
                         {
-                            "country_short_code": "PW",
                             "country_code": "PLW",
+                            "country_short_code": "PW",
                             "country": "Palau",
                         },
                     ),
                     (
                         ExactValueMatcher(value="591"),
                         {
-                            "country_short_code": "PA",
                             "country_code": "PAN",
+                            "country_short_code": "PA",
                             "country": "Panama",
                         },
                     ),
                     (
                         ExactValueMatcher(value="598"),
                         {
-                            "country_short_code": "PG",
                             "country_code": "PNG",
+                            "country_short_code": "PG",
                             "country": "Papua-Neuguinea",
                         },
                     ),
                     (
                         ExactValueMatcher(value="600"),
                         {
-                            "country_short_code": "PY",
                             "country_code": "PRY",
+                            "country_short_code": "PY",
                             "country": "Paraguay",
                         },
                     ),
                     (
                         ExactValueMatcher(value="604"),
                         {
-                            "country_short_code": "PE",
                             "country_code": "PER",
+                            "country_short_code": "PE",
                             "country": "Peru",
                         },
                     ),
                     (
                         ExactValueMatcher(value="608"),
                         {
-                            "country_short_code": "PH",
                             "country_code": "PHL",
+                            "country_short_code": "PH",
                             "country": "Philippinen",
                         },
                     ),
                     (
                         ExactValueMatcher(value="612"),
                         {
-                            "country_short_code": "PN",
                             "country_code": "PCN",
+                            "country_short_code": "PN",
                             "country": "Pitcairn",
                         },
                     ),
                     (
                         ExactValueMatcher(value="616"),
                         {
-                            "country_short_code": "PL",
                             "country_code": "POL",
+                            "country_short_code": "PL",
                             "country": "Polen",
                         },
                     ),
                     (
                         ExactValueMatcher(value="620"),
                         {
-                            "country_short_code": "PT",
                             "country_code": "PRT",
+                            "country_short_code": "PT",
                             "country": "Portugal",
                         },
                     ),
                     (
                         ExactValueMatcher(value="630"),
                         {
-                            "country_short_code": "PR",
                             "country_code": "PRI",
+                            "country_short_code": "PR",
                             "country": "Puerto Rico",
                         },
                     ),
                     (
                         ExactValueMatcher(value="638"),
                         {
-                            "country_short_code": "RE",
                             "country_code": "REU",
+                            "country_short_code": "RE",
                             "country": "Reunion",
                         },
                     ),
                     (
                         ExactValueMatcher(value="646"),
                         {
-                            "country_short_code": "RW",
                             "country_code": "RWA",
+                            "country_short_code": "RW",
                             "country": "Ruanda",
                         },
                     ),
                     (
                         ExactValueMatcher(value="642"),
                         {
-                            "country_short_code": "RO",
                             "country_code": "ROU",
+                            "country_short_code": "RO",
                             "country": "Rumaenien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="643"),
                         {
-                            "country_short_code": "RU",
                             "country_code": "RUS",
+                            "country_short_code": "RU",
                             "country": "Russland",
                         },
                     ),
                     (
                         ExactValueMatcher(value="663"),
                         {
-                            "country_short_code": "MF",
                             "country_code": "MAF",
+                            "country_short_code": "MF",
                             "country": "Saint Martin",
                         },
                     ),
                     (
                         ExactValueMatcher(value="894"),
                         {
-                            "country_short_code": "ZM",
                             "country_code": "ZMB",
+                            "country_short_code": "ZM",
                             "country": "Samibia",
                         },
                     ),
                     (
                         ExactValueMatcher(value="882"),
                         {
-                            "country_short_code": "WS",
                             "country_code": "WSM",
+                            "country_short_code": "WS",
                             "country": "Samoa",
                         },
                     ),
                     (
                         ExactValueMatcher(value="674"),
                         {
-                            "country_short_code": "SM",
                             "country_code": "SMR",
+                            "country_short_code": "SM",
                             "country": "San Marino",
                         },
                     ),
                     (
                         ExactValueMatcher(value="678"),
                         {
-                            "country_short_code": "ST",
                             "country_code": "STP",
+                            "country_short_code": "ST",
                             "country": "Sao Tome & Principe",
                         },
                     ),
                     (
                         ExactValueMatcher(value="682"),
                         {
-                            "country_short_code": "SA",
                             "country_code": "SAU",
+                            "country_short_code": "SA",
                             "country": "Saudi Arabien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="752"),
                         {
-                            "country_short_code": "SE",
                             "country_code": "SWE",
+                            "country_short_code": "SE",
                             "country": "Schweden",
                         },
                     ),
                     (
                         ExactValueMatcher(value="756"),
                         {
-                            "country_short_code": "CH",
                             "country_code": "CHE",
+                            "country_short_code": "CH",
                             "country": "Schweiz",
                         },
                     ),
                     (
                         ExactValueMatcher(value="686"),
                         {
-                            "country_short_code": "SN",
                             "country_code": "SEN",
+                            "country_short_code": "SN",
                             "country": "Senegal",
                         },
                     ),
                     (
                         ExactValueMatcher(value="688"),
                         {
-                            "country_short_code": "RS",
                             "country_code": "SRB",
+                            "country_short_code": "RS",
                             "country": "Serbien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="690"),
                         {
-                            "country_short_code": "SC",
                             "country_code": "SYC",
+                            "country_short_code": "SC",
                             "country": "Seychellen",
                         },
                     ),
                     (
                         ExactValueMatcher(value="694"),
                         {
-                            "country_short_code": "SL",
                             "country_code": "SLE",
+                            "country_short_code": "SL",
                             "country": "Sierra Leone",
                         },
                     ),
                     (
                         ExactValueMatcher(value="716"),
                         {
-                            "country_short_code": "ZW",
                             "country_code": "ZWE",
+                            "country_short_code": "ZW",
                             "country": "Simbabwe",
                         },
                     ),
                     (
                         ExactValueMatcher(value="702"),
                         {
-                            "country_short_code": "SG",
                             "country_code": "SGP",
+                            "country_short_code": "SG",
                             "country": "Singapur",
                         },
                     ),
                     (
                         ExactValueMatcher(value="534"),
                         {
-                            "country_short_code": "SX",
                             "country_code": "SXM",
+                            "country_short_code": "SX",
                             "country": "Sint Maarten (niederlaendischer Teil)",
                         },
                     ),
                     (
                         ExactValueMatcher(value="703"),
                         {
-                            "country_short_code": "SK",
                             "country_code": "SVK",
+                            "country_short_code": "SK",
                             "country": "Slowakei",
                         },
                     ),
                     (
                         ExactValueMatcher(value="705"),
                         {
-                            "country_short_code": "SI",
                             "country_code": "SVN",
+                            "country_short_code": "SI",
                             "country": "Slowenien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="090"),
                         {
-                            "country_short_code": "SB",
                             "country_code": "SLB",
+                            "country_short_code": "SB",
                             "country": "Solomon Inseln",
                         },
                     ),
                     (
                         ExactValueMatcher(value="706"),
                         {
-                            "country_short_code": "SO",
                             "country_code": "SOM",
+                            "country_short_code": "SO",
                             "country": "Somalia",
                         },
                     ),
                     (
                         ExactValueMatcher(value="724"),
                         {
-                            "country_short_code": "ES",
                             "country_code": "ESP",
+                            "country_short_code": "ES",
                             "country": "Spanien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="144"),
                         {
-                            "country_short_code": "LK",
                             "country_code": "LKA",
+                            "country_short_code": "LK",
                             "country": "Sri Lanka",
                         },
                     ),
                     (
                         ExactValueMatcher(value="654"),
                         {
-                            "country_short_code": "SH",
                             "country_code": "SHN",
+                            "country_short_code": "SH",
                             "country": "St. Helena",
                         },
                     ),
                     (
                         ExactValueMatcher(value="659"),
                         {
-                            "country_short_code": "KN",
                             "country_code": "KNA",
+                            "country_short_code": "KN",
                             "country": "St. Kitts und Nevis",
                         },
                     ),
                     (
                         ExactValueMatcher(value="662"),
                         {
-                            "country_short_code": "LC",
                             "country_code": "LCA",
+                            "country_short_code": "LC",
                             "country": "St. Lucia",
                         },
                     ),
                     (
                         ExactValueMatcher(value="666"),
                         {
-                            "country_short_code": "PM",
                             "country_code": "SPM",
+                            "country_short_code": "PM",
                             "country": "St. Pierre & Miquelon",
                         },
                     ),
                     (
                         ExactValueMatcher(value="670"),
                         {
-                            "country_short_code": "VC",
                             "country_code": "VCT",
+                            "country_short_code": "VC",
                             "country": "St. Vincent und die Grenadinen",
                         },
                     ),
                     (
                         ExactValueMatcher(value="736"),
                         {
-                            "country_short_code": "SD",
                             "country_code": "SDN",
+                            "country_short_code": "SD",
                             "country": "Sudan",
                         },
                     ),
                     (
                         ExactValueMatcher(value="710"),
                         {
-                            "country_short_code": "ZA",
                             "country_code": "ZAF",
+                            "country_short_code": "ZA",
                             "country": "Suedafrika",
                         },
                     ),
                     (
                         ExactValueMatcher(value="239"),
                         {
-                            "country_short_code": "GS",
                             "country_code": "SGS",
+                            "country_short_code": "GS",
                             "country": "Suedgeorgien und die Suedlichen Sandwichinseln",
                         },
                     ),
                     (
                         ExactValueMatcher(value="410"),
                         {
-                            "country_short_code": "KR",
                             "country_code": "KOR",
+                            "country_short_code": "KR",
                             "country": "Suedkorea",
                         },
                     ),
                     (
                         ExactValueMatcher(value="728"),
                         {
-                            "country_short_code": "SS",
                             "country_code": "SSD",
+                            "country_short_code": "SS",
                             "country": "Suedsudan",
                         },
                     ),
                     (
                         ExactValueMatcher(value="740"),
                         {
-                            "country_short_code": "SR",
                             "country_code": "SUR",
+                            "country_short_code": "SR",
                             "country": "Suriname",
                         },
                     ),
                     (
                         ExactValueMatcher(value="744"),
                         {
-                            "country_short_code": "SJ",
                             "country_code": "SJM",
+                            "country_short_code": "SJ",
                             "country": "Svalbard & Jan Mayen Inseln",
                         },
                     ),
                     (
                         ExactValueMatcher(value="748"),
                         {
-                            "country_short_code": "SZ",
                             "country_code": "SWZ",
+                            "country_short_code": "SZ",
                             "country": "Swasiland",
                         },
                     ),
                     (
                         ExactValueMatcher(value="760"),
                         {
-                            "country_short_code": "SY",
                             "country_code": "SYR",
+                            "country_short_code": "SY",
                             "country": "Syrien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="762"),
                         {
-                            "country_short_code": "TJ",
                             "country_code": "TJK",
+                            "country_short_code": "TJ",
                             "country": "Tadschikistan",
                         },
                     ),
                     (
                         ExactValueMatcher(value="158"),
                         {
-                            "country_short_code": "TW",
                             "country_code": "TWN",
+                            "country_short_code": "TW",
                             "country": "Taiwan",
                         },
                     ),
                     (
                         ExactValueMatcher(value="834"),
                         {
-                            "country_short_code": "TZ",
                             "country_code": "TZA",
+                            "country_short_code": "TZ",
                             "country": "Tansania",
                         },
                     ),
                     (
                         ExactValueMatcher(value="764"),
                         {
-                            "country_short_code": "TH",
                             "country_code": "THA",
+                            "country_short_code": "TH",
                             "country": "Thailand",
                         },
                     ),
                     (
                         ExactValueMatcher(value="768"),
                         {
-                            "country_short_code": "TG",
                             "country_code": "TGO",
+                            "country_short_code": "TG",
                             "country": "Togo",
                         },
                     ),
                     (
                         ExactValueMatcher(value="772"),
                         {
-                            "country_short_code": "TK",
                             "country_code": "TKL",
+                            "country_short_code": "TK",
                             "country": "Tokelau",
                         },
                     ),
                     (
                         ExactValueMatcher(value="776"),
                         {
-                            "country_short_code": "TO",
                             "country_code": "TON",
+                            "country_short_code": "TO",
                             "country": "Tonga",
                         },
                     ),
                     (
                         ExactValueMatcher(value="780"),
                         {
-                            "country_short_code": "TT",
                             "country_code": "TTO",
+                            "country_short_code": "TT",
                             "country": "Trinidad & Tobago",
                         },
                     ),
                     (
                         ExactValueMatcher(value="148"),
                         {
-                            "country_short_code": "TD",
                             "country_code": "TCD",
+                            "country_short_code": "TD",
                             "country": "Tschad",
                         },
                     ),
                     (
                         ExactValueMatcher(value="203"),
                         {
-                            "country_short_code": "CZ",
                             "country_code": "CZE",
+                            "country_short_code": "CZ",
                             "country": "Tschechien (Republik)",
                         },
                     ),
                     (
                         ExactValueMatcher(value="792"),
                         {
-                            "country_short_code": "TR",
                             "country_code": "TUR",
+                            "country_short_code": "TR",
                             "country": "Tuerkei",
                         },
                     ),
                     (
                         ExactValueMatcher(value="788"),
                         {
-                            "country_short_code": "TN",
                             "country_code": "TUN",
+                            "country_short_code": "TN",
                             "country": "Tunesien",
                         },
                     ),
                     (
                         ExactValueMatcher(value="795"),
                         {
-                            "country_short_code": "TM",
                             "country_code": "TKM",
+                            "country_short_code": "TM",
                             "country": "Turkmenistan",
                         },
                     ),
                     (
                         ExactValueMatcher(value="796"),
                         {
-                            "country_short_code": "TC",
                             "country_code": "TCA",
+                            "country_short_code": "TC",
                             "country": "Turks & Caicos-Inseln",
                         },
                     ),
                     (
                         ExactValueMatcher(value="798"),
                         {
-                            "country_short_code": "TV",
                             "country_code": "TUV",
+                            "country_short_code": "TV",
                             "country": "Tuvalu",
                         },
                     ),
                     (
                         ExactValueMatcher(value="800"),
                         {
-                            "country_short_code": "UG",
                             "country_code": "UGA",
+                            "country_short_code": "UG",
                             "country": "Uganda",
                         },
                     ),
                     (
                         ExactValueMatcher(value="804"),
                         {
-                            "country_short_code": "UA",
                             "country_code": "UKR",
+                            "country_short_code": "UA",
                             "country": "Ukraine",
                         },
                     ),
                     (
                         ExactValueMatcher(value="348"),
                         {
-                            "country_short_code": "HU",
                             "country_code": "HUN",
+                            "country_short_code": "HU",
                             "country": "Ungarn",
                         },
                     ),
                     (
                         ExactValueMatcher(value="858"),
                         {
-                            "country_short_code": "UY",
                             "country_code": "URY",
+                            "country_short_code": "UY",
                             "country": "Uruguay",
                         },
                     ),
                     (
                         ExactValueMatcher(value="850"),
                         {
-                            "country_short_code": "VI",
                             "country_code": "VIR",
+                            "country_short_code": "VI",
                             "country": "US Virgin Islands",
                         },
                     ),
                     (
                         ExactValueMatcher(value="840"),
                         {
-                            "country_short_code": "US",
                             "country_code": "USA",
+                            "country_short_code": "US",
                             "country": "USA",
                         },
                     ),
                     (
                         ExactValueMatcher(value="860"),
                         {
-                            "country_short_code": "UZ",
                             "country_code": "UZB",
+                            "country_short_code": "UZ",
                             "country": "Usbekistan",
                         },
                     ),
                     (
                         ExactValueMatcher(value="548"),
                         {
-                            "country_short_code": "VU",
                             "country_code": "VUT",
+                            "country_short_code": "VU",
                             "country": "Vanuatu",
                         },
                     ),
                     (
                         ExactValueMatcher(value="336"),
                         {
-                            "country_short_code": "VA",
                             "country_code": "VAT",
+                            "country_short_code": "VA",
                             "country": "Vatikan",
                         },
                     ),
                     (
                         ExactValueMatcher(value="862"),
                         {
-                            "country_short_code": "VE",
                             "country_code": "VEN",
+                            "country_short_code": "VE",
                             "country": "Venezuela",
                         },
                     ),
                     (
                         ExactValueMatcher(value="784"),
                         {
-                            "country_short_code": "AE",
                             "country_code": "ARE",
+                            "country_short_code": "AE",
                             "country": "Vereinigte Arabische Emirate",
                         },
                     ),
                     (
                         ExactValueMatcher(value="704"),
                         {
-                            "country_short_code": "VN",
                             "country_code": "VNM",
+                            "country_short_code": "VN",
                             "country": "Vietnam",
                         },
                     ),
                     (
                         ExactValueMatcher(value="876"),
                         {
-                            "country_short_code": "WF",
                             "country_code": "WLF",
+                            "country_short_code": "WF",
                             "country": "Wallis & Futuna",
                         },
                     ),
                     (
                         ExactValueMatcher(value="162"),
                         {
-                            "country_short_code": "CX",
                             "country_code": "CXR",
+                            "country_short_code": "CX",
                             "country": "Weihnachtsinseln",
                         },
                     ),
                     (
                         ExactValueMatcher(value="112"),
                         {
-                            "country_short_code": "BY",
                             "country_code": "BLR",
+                            "country_short_code": "BY",
                             "country": "Weissrussland",
                         },
                     ),
                     (
                         ExactValueMatcher(value="732"),
                         {
-                            "country_short_code": "EH",
                             "country_code": "ESH",
+                            "country_short_code": "EH",
                             "country": "West Sahara",
                         },
                     ),
                     (
                         ExactValueMatcher(value="140"),
                         {
-                            "country_short_code": "CF",
                             "country_code": "CAF",
+                            "country_short_code": "CF",
                             "country": "Zentralafrika",
                         },
                     ),
                     (
                         ExactValueMatcher(value="196"),
                         {
-                            "country_short_code": "CY",
                             "country_code": "CYP",
+                            "country_short_code": "CY",
                             "country": "Zypern",
                         },
                     ),

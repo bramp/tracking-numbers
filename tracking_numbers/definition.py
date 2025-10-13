@@ -1,8 +1,8 @@
 from dataclasses import dataclass
+from re import Pattern
 from typing import Dict
 from typing import List
 from typing import Optional
-from typing import Pattern
 from typing import Tuple
 
 from tracking_numbers.checksum_validator import ChecksumValidator
@@ -68,8 +68,7 @@ class AdditionalValidator:
 
 
 class TrackingNumberDefinition:
-    """
-    Represents a tracking number definition.
+    """Represents a tracking number definition.
 
     Attributes:
         courier: The courier associated with this tracking number definition.
@@ -80,6 +79,7 @@ class TrackingNumberDefinition:
         additional: List of additional information extractors.
         additional_validator: Validator for additional extracted information.
         checksum_validator: Validator for the tracking number's checksum digit.
+
     """
 
     courier: Courier

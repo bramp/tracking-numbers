@@ -14,6 +14,6 @@ def _smart_repr(value: Any) -> str:
         # Since we're using this for codegen, we need to use our own implementation
         # of repr(...) since python truncates the pattern in its default impl
         # See: https://stackoverflow.com/a/30222089
-        return f"re.compile({repr(value.pattern)})"
+        return f"re.compile({value.pattern!r})"
 
     return repr(value)

@@ -20,7 +20,7 @@ class ValueMatcher(metaclass=ABCMeta):
     def from_spec(cls, spec: Spec) -> "ValueMatcher":
         if "matches" in spec:
             return ExactValueMatcher(spec["matches"])
-        elif "matches_regex" in spec:
+        if "matches_regex" in spec:
             return RegexValueMatcher(spec["matches_regex"])
 
         raise ValueError(f"Invalid matcher spec: {spec}")

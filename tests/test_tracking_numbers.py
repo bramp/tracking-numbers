@@ -36,8 +36,6 @@ def test_tracking_numbers(
     elif not tracking_number.valid:
         assert (
             not expected_valid
-        ), "Expected valid tracking number, but was invalid. Reasons: {}".format(
-            tracking_number.validation_errors,
-        )
+        ), f"Expected valid tracking number, but was invalid. Reasons: {tracking_number.validation_errors}"
     elif tracking_number.valid:
         assert expected_valid, "Expected invalid tracking number, but was valid"

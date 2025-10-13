@@ -5,7 +5,6 @@ from typing import List
 from typing import Optional
 from typing import Tuple
 
-
 Info = Dict[str, Any]
 Spec = Dict[str, Any]
 SerialNumber = List[str]
@@ -45,6 +44,7 @@ class TrackingNumber:
         Returns:
             Info: A dictionary containing courier information. Typical fields
             include "country", "courier", and "courier_url".
+
         """
         # Start with dataclass fields
         info = {
@@ -71,6 +71,7 @@ class TrackingNumber:
         Returns:
             Info: A dictionary containing service type information. Typical fields
             include "name", and "description".
+
         """
         return {"code": self.match_data.get("ServiceType")} | self.additional.get(
             "Service Type",

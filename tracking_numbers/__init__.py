@@ -24,6 +24,7 @@ def get_tracking_number(number: str, validate=True) -> Optional[TrackingNumber]:
 
     Returns:
         Optional[TrackingNumber]: The matching TrackingNumber, or None if no match is found.
+
     """
     for tn_definition in DEFINITIONS:
         tracking_number = tn_definition.test(number)

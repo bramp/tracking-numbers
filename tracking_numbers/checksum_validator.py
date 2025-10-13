@@ -39,26 +39,26 @@ class ChecksumValidator(metaclass=ABCMeta):
         if strategy == "s10":
             return S10()
 
-        elif strategy == "mod7":
+        if strategy == "mod7":
             return Mod7()
 
-        elif strategy == "mod10":
+        if strategy == "mod10":
             return Mod10(
                 odds_multiplier=checksum_spec.get("odds_multiplier"),
                 evens_multiplier=checksum_spec.get("evens_multiplier"),
             )
 
-        elif strategy == "mod_37_36":
+        if strategy == "mod_37_36":
             return Mod_37_36()
 
-        elif strategy == "sum_product_with_weightings_and_modulo":
+        if strategy == "sum_product_with_weightings_and_modulo":
             return SumProductWithWeightsAndModulo(
                 weights=checksum_spec["weightings"],
                 first_modulo=checksum_spec["modulo1"],
                 second_modulo=checksum_spec["modulo2"],
             )
 
-        elif strategy == "luhn":
+        if strategy == "luhn":
             return Luhn()
 
         raise ValueError(f"Unknown checksum: {strategy}")

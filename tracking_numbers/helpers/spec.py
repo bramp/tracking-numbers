@@ -1,7 +1,7 @@
 import json
 import os.path
+from collections.abc import Iterator
 from os import listdir
-from typing import Iterator
 from typing import List
 from typing import Tuple
 
