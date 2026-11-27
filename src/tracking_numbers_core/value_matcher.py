@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import re
 from abc import ABCMeta, abstractmethod
 from re import Pattern
@@ -8,7 +10,7 @@ from .types import Spec
 
 class ValueMatcher(metaclass=ABCMeta):
     @abstractmethod
-    def __repr__(self):
+    def __repr__(self) -> str:
         raise NotImplementedError
 
     @abstractmethod
@@ -16,7 +18,7 @@ class ValueMatcher(metaclass=ABCMeta):
         raise NotImplementedError
 
     @classmethod
-    def from_spec(cls, spec: Spec) -> "ValueMatcher":
+    def from_spec(cls, spec: Spec) -> ValueMatcher:
         if "matches" in spec:
             return ExactValueMatcher(spec["matches"])
         if "matches_regex" in spec:
@@ -29,7 +31,7 @@ class ExactValueMatcher(ValueMatcher):
     def __init__(self, value: str):
         self.value = value
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return repr_with_args(self, value=self.value)
 
     def __str__(self) -> str:
@@ -40,10 +42,10 @@ class ExactValueMatcher(ValueMatcher):
 
 
 class RegexValueMatcher(ValueMatcher):
-    def __init__(self, pattern: Pattern):
+    def __init__(self, pattern: str | Pattern[str]):
         self.pattern = re.compile(pattern)
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return repr_with_args(self, pattern=self.pattern)
 
     def __str__(self) -> str:

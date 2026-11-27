@@ -1,4 +1,5 @@
 import pytest
+
 from tracking_cli import generate_before
 
 

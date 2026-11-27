@@ -1,7 +1,8 @@
+from __future__ import annotations
+
 from abc import ABCMeta, abstractmethod
 from dataclasses import dataclass
 from re import Pattern
-from typing import Optional
 
 from .compat import pcre_to_python_re
 from .repr import repr_with_args
@@ -10,7 +11,7 @@ from .types import SerialNumber, Spec
 
 @dataclass
 class PrependIf:
-    matches_regex: Pattern
+    matches_regex: Pattern[str]
     content: str
 
     def apply(self, serial_number: str) -> str:
@@ -18,7 +19,7 @@ class PrependIf:
 
 
 class SerialNumberParser(metaclass=ABCMeta):
-    def __repr__(self):
+    def __repr__(self) -> str:
         return repr_with_args(self)
 
     @abstractmethod
@@ -27,10 +28,10 @@ class SerialNumberParser(metaclass=ABCMeta):
 
 
 class DefaultSerialNumberParser(SerialNumberParser):
-    def __init__(self, prepend_if: Optional[PrependIf] = None):
+    def __init__(self, prepend_if: PrependIf | None = None):
         self.prepend_if = prepend_if
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return repr_with_args(self, prepend_if=self.prepend_if)
 
     def parse(self, number: str) -> SerialNumber:
@@ -40,7 +41,7 @@ class DefaultSerialNumberParser(SerialNumberParser):
         return list(number)
 
     @classmethod
-    def from_spec(cls, validation_spec: Spec) -> "SerialNumberParser":
+    def from_spec(cls, validation_spec: Spec) -> SerialNumberParser:
         serial_number_format = validation_spec.get("serial_number_format")
         if not serial_number_format:
             return DefaultSerialNumberParser()
@@ -58,7 +59,7 @@ class DefaultSerialNumberParser(SerialNumberParser):
 
 
 class UPSSerialNumberParser(SerialNumberParser):
-    def __repr__(self):
+    def __repr__(self) -> str:
         return repr_with_args(self)
 
     def parse(self, number: str) -> SerialNumber:

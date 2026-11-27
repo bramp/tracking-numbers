@@ -1,15 +1,16 @@
+from __future__ import annotations
+
 from dataclasses import dataclass
-from re import Pattern
-from typing import Dict, List, Optional, Tuple
+from re import Match, Pattern
 
 from .checksum_validator import ChecksumValidator
-from .compat import parse_regex
+from .compat import build_search_regex, parse_regex
 from .repr import repr_with_args
 from .serial_number import DefaultSerialNumberParser, SerialNumberParser, UPSSerialNumberParser
-from .types import Courier, Info, Product, SerialNumber, Spec, TrackingNumber, ValidationError
+from .types import Confidence, Courier, Info, Product, SerialNumber, Spec, TrackingNumber, ValidationError
 from .value_matcher import ValueMatcher
 
-MatchData = Dict[str, str]
+MatchData = dict[str, str]
 
 
 @dataclass
@@ -18,16 +19,15 @@ class Additional:
 
     name: str
     regex_group_name: str
-    value_matchers: List[Tuple[ValueMatcher, Info]]
+    value_matchers: list[tuple[ValueMatcher, Info]]
 
     @classmethod
-    def from_spec(cls, spec: Spec) -> "Additional":
-        value_matchers: List[Tuple[ValueMatcher, Info]] = []
+    def from_spec(cls, spec: Spec) -> Additional:
+        value_matchers: list[tuple[ValueMatcher, Info]] = []
         for value_matcher_spec in spec["lookup"]:
-            # Create a copy of the value_matcher_spec without the 'match' and 'matches_regex' keys
-            info = {
-                k: value_matcher_spec[k] for k in set(list(value_matcher_spec.keys())) - {"matches", "matches_regex"}
-            }
+            # Create a copy of the value_matcher_spec without the 'matches' and 'matches_regex' keys,
+            # preserving JSON key order so codegen output is deterministic across PYTHONHASHSEED values.
+            info = {k: v for k, v in value_matcher_spec.items() if k not in ("matches", "matches_regex")}
 
             value_matchers.append((ValueMatcher.from_spec(value_matcher_spec), info))
 
@@ -42,10 +42,10 @@ class Additional:
 class AdditionalValidator:
     """Spec for validating additional information extracted from the tracking number."""
 
-    exists: List[str]
+    exists: list[str]
 
     @classmethod
-    def from_spec(cls, spec: Spec) -> Optional["AdditionalValidator"]:
+    def from_spec(cls, spec: Spec | None) -> AdditionalValidator | None:
         if spec is None or "exists" not in spec:
             return None
 
@@ -71,23 +71,24 @@ class TrackingNumberDefinition:
 
     courier: Courier
     product: Product
-    number_regex: Pattern
-    tracking_url_template: Optional[str]
+    number_regex: Pattern[str]
+    tracking_url_template: str | None
     serial_number_parser: SerialNumberParser
-    additional: List[Additional]
-    additional_validator: Optional[AdditionalValidator]
-    checksum_validator: Optional[ChecksumValidator]
+    additional: list[Additional]
+    additional_validator: AdditionalValidator | None
+    checksum_validator: ChecksumValidator | None
+    _search_regex: Pattern[str] | None
 
     def __init__(
         self,
         courier: Courier,
         product: Product,
-        number_regex: Pattern,
-        tracking_url_template: Optional[str],
+        number_regex: Pattern[str],
+        tracking_url_template: str | None,
         serial_number_parser: SerialNumberParser,
-        additional: List[Additional],
-        additional_validator: Optional[AdditionalValidator],
-        checksum_validator: Optional[ChecksumValidator],
+        additional: list[Additional],
+        additional_validator: AdditionalValidator | None,
+        checksum_validator: ChecksumValidator | None,
     ):
         self.courier = courier
         self.product = product
@@ -97,8 +98,9 @@ class TrackingNumberDefinition:
         self.additional = additional
         self.additional_validator = additional_validator
         self.checksum_validator = checksum_validator
+        self._search_regex = None
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return repr_with_args(
             self,
             courier=self.courier,
@@ -111,15 +113,26 @@ class TrackingNumberDefinition:
             checksum_validator=self.checksum_validator,
         )
 
+    @property
+    def search_regex(self) -> Pattern[str]:
+        """Lazily compiled boundary-anchored regex for scanning blocks of text."""
+        if self._search_regex is None:
+            self._search_regex = build_search_regex(self.number_regex)
+        return self._search_regex
+
     @classmethod
-    def from_spec(cls, courier: Courier, tn_spec: Spec) -> "TrackingNumberDefinition":
-        product = Product(name=tn_spec["name"])
+    def from_spec(cls, courier: Courier, tn_spec: Spec) -> TrackingNumberDefinition:
+        product = Product(
+            name=tn_spec["name"],
+            id=tn_spec.get("id"),
+            description=tn_spec.get("description"),
+        )
         tracking_url_template = tn_spec.get("tracking_url")
         number_regex = parse_regex(tn_spec["regex"])
 
         # Optional additional validation, that provides mappings to countries, mail classes, etc.
         additional_spec = tn_spec.get("additional")
-        additional: List[Additional] = []
+        additional: list[Additional] = []
         if isinstance(additional_spec, list):
             for spec in additional_spec:
                 additional.append(Additional.from_spec(spec))
@@ -144,16 +157,51 @@ class TrackingNumberDefinition:
             checksum_validator=ChecksumValidator.from_spec(validation_spec),
         )
 
-    def test(self, tracking_number: str) -> Optional[TrackingNumber]:
-        match = self.number_regex.fullmatch(tracking_number)
-        if not match:
-            return None
+    def _compute_confidence(
+        self,
+        match: Match[str],
+        validation_errors: list[ValidationError],
+        *,
+        was_lowercased: bool,
+    ) -> Confidence:
+        if validation_errors:
+            return Confidence.INVALID
 
-        match_data = match.groupdict() if match else {}
+        if self.checksum_validator is not None:
+            confidence = Confidence.HIGH
+        elif self._has_distinctive_prefix(match):
+            confidence = Confidence.MEDIUM
+        else:
+            confidence = Confidence.LOW
+
+        if was_lowercased:
+            confidence = confidence.downgrade()
+
+        return confidence
+
+    @staticmethod
+    def _has_distinctive_prefix(match: Match[str]) -> bool:
+        """Returns True when the regex matched at least 2 non-whitespace carrier prefix chars before SerialNumber."""
+        if "SerialNumber" not in match.re.groupindex:
+            return False
+        serial_start = match.start("SerialNumber")
+        if serial_start < 0:
+            return False
+        prefix = _remove_whitespace(match.string[match.start() : serial_start])
+        return len(prefix) >= 2
+
+    def _build_tracking_number(
+        self,
+        tracking_number: str,
+        match: Match[str],
+        *,
+        was_lowercased: bool = False,
+    ) -> TrackingNumber:
+        match_data = match.groupdict()
         serial_number = self._get_serial_number(match_data)
         tracking_url = self.tracking_url(tracking_number)
 
-        additional: Dict[str, Info] = {}
+        additional: dict[str, Info] = {}
         for addition in self.additional:
             info = self._get_additional(addition, match_data)
             if info:
@@ -163,6 +211,12 @@ class TrackingNumberDefinition:
             serial_number,
             additional,
             match_data,
+        )
+        has_checksum = self.checksum_validator is not None
+        confidence = self._compute_confidence(
+            match,
+            validation_errors,
+            was_lowercased=was_lowercased,
         )
 
         return TrackingNumber(
@@ -174,9 +228,32 @@ class TrackingNumberDefinition:
             tracking_url=tracking_url,
             additional=additional,
             validation_errors=validation_errors,
+            has_checksum=has_checksum,
+            confidence=confidence,
         )
 
-    def _get_serial_number(self, match_data: MatchData) -> Optional[SerialNumber]:
+    def test(self, tracking_number: str) -> TrackingNumber | None:
+        was_lowercased = any(ch.islower() for ch in tracking_number)
+        normalized = tracking_number.upper()
+        match = self.number_regex.fullmatch(normalized)
+        if not match:
+            return None
+
+        return self._build_tracking_number(normalized, match, was_lowercased=was_lowercased)
+
+    def search(self, text: str) -> list[TrackingNumber]:
+        """Scans a block of text for all substrings matching this definition."""
+        results: list[TrackingNumber] = []
+        for match in self.search_regex.finditer(text):
+            raw = match.group(0).strip()
+            # Re-verify via test() on the matched substring so match_data,
+            # lowercase confidence downgrade, and validation behave identically to test().
+            parsed = self.test(raw)
+            if parsed is not None:
+                results.append(parsed)
+        return results
+
+    def _get_serial_number(self, match_data: MatchData) -> SerialNumber | None:
         raw_serial_number = match_data.get("SerialNumber")
         if raw_serial_number:
             return self.serial_number_parser.parse(
@@ -187,11 +264,11 @@ class TrackingNumberDefinition:
 
     def _get_validation_errors(
         self,
-        serial_number: Optional[SerialNumber],
-        additional: Dict[str, Info],
+        serial_number: SerialNumber | None,
+        additional: dict[str, Info],
         match_data: MatchData,
-    ) -> List[ValidationError]:
-        errors: List[ValidationError] = []
+    ) -> list[ValidationError]:
+        errors: list[ValidationError] = []
         checksum_error = self._get_checksum_errors(serial_number, match_data)
         if checksum_error:
             errors.append(checksum_error)
@@ -202,9 +279,9 @@ class TrackingNumberDefinition:
 
     def _get_checksum_errors(
         self,
-        serial_number: Optional[SerialNumber],
+        serial_number: SerialNumber | None,
         match_data: MatchData,
-    ) -> Optional[ValidationError]:
+    ) -> ValidationError | None:
         if not self.checksum_validator:
             return None
 
@@ -217,7 +294,7 @@ class TrackingNumberDefinition:
 
         passes_checksum = self.checksum_validator.passes(
             serial_number=serial_number,
-            check_digit=check_digit,
+            check_digit=_remove_whitespace(check_digit),
         )
 
         if not passes_checksum:
@@ -229,7 +306,7 @@ class TrackingNumberDefinition:
         self,
         additional: Additional,
         match_data: MatchData,
-    ) -> Optional[Info]:
+    ) -> Info | None:
         group_key = additional.regex_group_name
         raw_value = match_data.get(group_key)
         if not raw_value:
@@ -246,8 +323,8 @@ class TrackingNumberDefinition:
 
     def _get_additional_error(
         self,
-        additional: Dict[str, Info],
-    ) -> List[ValidationError]:
+        additional: dict[str, Info],
+    ) -> list[ValidationError]:
         if not self.additional_validator:
             return []
 
@@ -257,7 +334,7 @@ class TrackingNumberDefinition:
             if key not in additional
         ]
 
-    def tracking_url(self, tracking_number: str) -> Optional[str]:
+    def tracking_url(self, tracking_number: str) -> str | None:
         if not self.tracking_url_template:
             return None
 

@@ -1,47 +1,127 @@
-from typing import List, Optional
+from __future__ import annotations
 
+from typing import Literal
+
+from tracking_numbers._generated import (
+    DEFINITIONS,
+    TRACKING_NUMBER_DATA_COMMIT,
+    TRACKING_NUMBER_DATA_VERSION,
+)
 from tracking_numbers_core.definition import TrackingNumberDefinition
 from tracking_numbers_core.types import TrackingNumber
 
-from tracking_numbers._generated import DEFINITIONS
+SearchMode = Literal["strict", "valid", "all"]
 
 
-def get_tracking_number(number: str, validate=True) -> Optional[TrackingNumber]:
-    """Returns a TrackingNumber that matches the given number.
+def get_tracking_number(number: str, validate: bool = True) -> TrackingNumber | None:
+    """Returns the highest-confidence TrackingNumber that matches the given number.
 
     Args:
-        number (str): The tracking number to match.
-        validate (bool, optional): Whether to validate the tracking number (e.g
-        checksum and other rules). Defaults to True.
+        number: The tracking number to match.
+        validate: Whether to validate the tracking number (e.g. checksum and
+            additional rules). Defaults to True.
 
     Returns:
-        Optional[TrackingNumber]: The matching TrackingNumber, or None if no match is found.
+        The best matching TrackingNumber, or None if no match is found.
 
     """
-    normalized = number.strip().upper()
-    for tn_definition in DEFINITIONS:
-        tracking_number = tn_definition.test(normalized)
-        if tracking_number and (not validate or tracking_number.valid):
+    matches = possible_tracking_number(number)
+    for tracking_number in matches:
+        if not validate or tracking_number.valid:
             return tracking_number
 
     return None
 
 
-def possible_tracking_number(number: str) -> List[TrackingNumber]:
-    """Returns a list of TrackingNumbers that match the given number."""
-    normalized = number.strip().upper()
-    possible_numbers = []
+def possible_tracking_number(number: str) -> list[TrackingNumber]:
+    """Returns all TrackingNumbers matching the given number, ordered highest confidence first."""
+    stripped = number.strip()
+    possible_numbers: list[TrackingNumber] = []
     for tn_definition in DEFINITIONS:
-        tracking_number = tn_definition.test(normalized)
+        tracking_number = tn_definition.test(stripped)
         if tracking_number:
             possible_numbers.append(tracking_number)
 
+    possible_numbers.sort(key=lambda tn: tn.confidence.rank, reverse=True)
     return possible_numbers
 
 
-def get_definition(product_name: str) -> Optional[TrackingNumberDefinition]:
+def search_tracking_numbers(
+    text: str,
+    *,
+    mode: SearchMode = "valid",
+    deduplicate: bool = True,
+) -> list[TrackingNumber]:
+    """Scans a block of text for tracking numbers.
+
+    Args:
+        text: Arbitrary text (e.g. email body, log, or message) to scan.
+        mode: Filtering mode:
+            - ``"strict"``: Only valid matches from definitions with a checksum validator.
+              Minimizes false positives in free-form text.
+            - ``"valid"`` (default): All valid matches (including couriers without check digits).
+            - ``"all"``: All structural regex matches, even if checksum or additional
+              validation fails.
+        deduplicate: When True (default), collapses duplicate matches for the same
+            normalized number + courier/product pair while preserving first-seen order.
+
+    Returns:
+        A list of matched TrackingNumber objects ordered by first appearance in ``text``.
+
+    """
+    if mode not in ("strict", "valid", "all"):
+        raise ValueError(f"Unknown search mode: {mode!r}. Expected 'strict', 'valid', or 'all'.")
+
+    matches_with_pos: list[tuple[int, int, int, TrackingNumber]] = []
+    for def_index, tn_definition in enumerate(DEFINITIONS):
+        if mode == "strict" and tn_definition.checksum_validator is None:
+            continue
+
+        for match in tn_definition.search_regex.finditer(text):
+            raw = match.group(0).strip()
+            parsed = tn_definition.test(raw)
+            if parsed is None:
+                continue
+            if mode in ("strict", "valid") and not parsed.valid:
+                continue
+            matches_with_pos.append((match.start(), -parsed.confidence.rank, def_index, parsed))
+
+    matches_with_pos.sort(key=lambda item: (item[0], item[1], item[2]))
+
+    if not deduplicate:
+        return [tn for _, _, _, tn in matches_with_pos]
+
+    seen: set[tuple[str, str, str]] = set()
+    results: list[TrackingNumber] = []
+    for _, _, _, tn in matches_with_pos:
+        compact = "".join(tn.number.split())
+        key = (compact, tn.courier.code, tn.product.name)
+        if key in seen:
+            continue
+        seen.add(key)
+        results.append(tn)
+
+    return results
+
+
+def get_definition(product_name: str) -> TrackingNumberDefinition | None:
+    target = product_name.lower()
     for tn_definition in DEFINITIONS:
-        if tn_definition.product.name.lower() == product_name.lower():
+        if tn_definition.product.name.lower() == target or (
+            tn_definition.product.id is not None and tn_definition.product.id.lower() == target
+        ):
             return tn_definition
 
     return None
+
+
+__all__ = [
+    "DEFINITIONS",
+    "TRACKING_NUMBER_DATA_COMMIT",
+    "TRACKING_NUMBER_DATA_VERSION",
+    "SearchMode",
+    "get_definition",
+    "get_tracking_number",
+    "possible_tracking_number",
+    "search_tracking_numbers",
+]

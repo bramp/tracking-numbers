@@ -1,15 +1,49 @@
-from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
+from __future__ import annotations
 
-Info = Dict[str, Any]
-Spec = Dict[str, Any]
-SerialNumber = List[str]
-ValidationError = Tuple[str, str]
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Any
+
+Info = dict[str, Any]
+Spec = dict[str, Any]
+SerialNumber = list[str]
+ValidationError = tuple[str, str]
+
+
+class Confidence(StrEnum):
+    """Confidence tier for a parsed TrackingNumber."""
+
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+    INVALID = "invalid"
+
+    @property
+    def rank(self) -> int:
+        return _CONFIDENCE_RANK[self]
+
+    def downgrade(self) -> Confidence:
+        """Steps confidence down by one tier (used when input required case normalization)."""
+        if self is Confidence.HIGH:
+            return Confidence.MEDIUM
+        if self is Confidence.MEDIUM:
+            return Confidence.LOW
+        return self
+
+
+_CONFIDENCE_RANK: dict[Confidence, int] = {
+    Confidence.HIGH: 3,
+    Confidence.MEDIUM: 2,
+    Confidence.LOW: 1,
+    Confidence.INVALID: 0,
+}
 
 
 @dataclass
 class Product:
     name: str
+    id: str | None = None
+    description: str | None = None
 
 
 @dataclass
@@ -23,11 +57,13 @@ class TrackingNumber:
     number: str
     courier: Courier
     product: Product
-    serial_number: Optional[SerialNumber]
-    tracking_url: Optional[str]
+    serial_number: SerialNumber | None
+    tracking_url: str | None
     match_data: Info
-    additional: Dict[str, Info]
-    validation_errors: List[ValidationError]
+    additional: dict[str, Info]
+    validation_errors: list[ValidationError]
+    has_checksum: bool = False
+    confidence: Confidence = Confidence.LOW
 
     @property
     def valid(self) -> bool:
@@ -43,7 +79,7 @@ class TrackingNumber:
 
         """
         # Start with dataclass fields
-        info = {
+        info: Info = {
             "code": self.courier.code,
             "name": self.courier.name,
         }
