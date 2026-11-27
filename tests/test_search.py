@@ -169,6 +169,20 @@ def test_search_propagates_lowercase_confidence():
     assert by_num["TBA123456789012"].confidence is Confidence.LOW
 
 
+def test_search_returns_exact_character_spans():
+    text = "Tracking #: 9400 1112 0108 0805 4830 16 and UPS: 1z999aa10123456784."
+    matches = search_tracking_numbers(text, mode="strict")
+    by_compact = {"".join(m.number.split()): m for m in matches}
+
+    usps = by_compact["9400111201080805483016"]
+    assert usps.span is not None
+    assert text[usps.span[0] : usps.span[1]] == "9400 1112 0108 0805 4830 16"
+
+    ups = by_compact["1Z999AA10123456784"]
+    assert ups.span is not None
+    assert text[ups.span[0] : ups.span[1]] == "1z999aa10123456784"
+
+
 def test_cli_scan_and_version(capsys: pytest.CaptureFixture[str]):
     rc = tracking_cli.main(["scan", "--mode", "strict", "--json", "Shipped: 1Z999AA10123456784"])
     assert rc == 0

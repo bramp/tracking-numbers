@@ -4,9 +4,20 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
+#: Arbitrary key/value metadata extracted from a tracking number (e.g. regex match
+#: groups such as ``{"ServiceType": "03"}`` or lookup-table attributes like
+#: ``{"name": "Ground", "country": "US"}``).
 Info = dict[str, Any]
+
+#: Raw JSON dictionary loaded from a ``tracking_number_data`` courier spec file
+#: (e.g. ``couriers/ups.json``) describing regexes, validation, and lookup tables.
 Spec = dict[str, Any]
+
+#: Ordered list of individual digit strings forming the tracking number's serial
+#: portion before checksum calculation (e.g. ``["6", "0", "5", ...]``).
 SerialNumber = list[str]
+
+#: Validation failure as ``(error_code, human_readable_message)``.
 ValidationError = tuple[str, str]
 
 
@@ -64,6 +75,7 @@ class TrackingNumber:
     validation_errors: list[ValidationError]
     has_checksum: bool = False
     confidence: Confidence = Confidence.LOW
+    span: tuple[int, int] | None = None
 
     @property
     def valid(self) -> bool:

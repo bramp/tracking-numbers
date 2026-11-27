@@ -72,28 +72,36 @@ def search_tracking_numbers(
     if mode not in ("strict", "valid", "all"):
         raise ValueError(f"Unknown search mode: {mode!r}. Expected 'strict', 'valid', or 'all'.")
 
-    matches_with_pos: list[tuple[int, int, int, TrackingNumber]] = []
-    for def_index, tn_definition in enumerate(DEFINITIONS):
+    matches: list[TrackingNumber] = []
+    for tn_definition in DEFINITIONS:
         if mode == "strict" and tn_definition.checksum_validator is None:
             continue
 
         for match in tn_definition.search_regex.finditer(text):
-            raw = match.group(0).strip()
+            matched_text = match.group(0)
+            raw = matched_text.strip()
+            if not raw:
+                continue
+            leading_ws = len(matched_text) - len(matched_text.lstrip())
+            start = match.start() + leading_ws
+            end = start + len(raw)
+
             parsed = tn_definition.test(raw)
             if parsed is None:
                 continue
             if mode in ("strict", "valid") and not parsed.valid:
                 continue
-            matches_with_pos.append((match.start(), -parsed.confidence.rank, def_index, parsed))
+            parsed.span = (start, end)
+            matches.append(parsed)
 
-    matches_with_pos.sort(key=lambda item: (item[0], item[1], item[2]))
+    matches.sort(key=lambda tn: (tn.span[0] if tn.span is not None else 0, -tn.confidence.rank))
 
     if not deduplicate:
-        return [tn for _, _, _, tn in matches_with_pos]
+        return matches
 
     seen: set[tuple[str, str, str]] = set()
     results: list[TrackingNumber] = []
-    for _, _, _, tn in matches_with_pos:
+    for tn in matches:
         compact = "".join(tn.number.split())
         key = (compact, tn.courier.code, tn.product.name)
         if key in seen:
