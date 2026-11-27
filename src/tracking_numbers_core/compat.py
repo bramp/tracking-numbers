@@ -1,7 +1,6 @@
 import re
 from re import Pattern
-from typing import List
-from typing import Union
+from typing import List, Union
 
 
 def pcre_to_python_re(regex: str) -> Pattern:

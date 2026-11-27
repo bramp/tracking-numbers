@@ -1,24 +1,13 @@
 from dataclasses import dataclass
 from re import Pattern
-from typing import Dict
-from typing import List
-from typing import Optional
-from typing import Tuple
+from typing import Dict, List, Optional, Tuple
 
-from tracking_numbers.checksum_validator import ChecksumValidator
-from tracking_numbers.compat import parse_regex
-from tracking_numbers.helpers.repr import repr_with_args
-from tracking_numbers.serial_number import DefaultSerialNumberParser
-from tracking_numbers.serial_number import SerialNumberParser
-from tracking_numbers.serial_number import UPSSerialNumberParser
-from tracking_numbers.types import Courier
-from tracking_numbers.types import Info
-from tracking_numbers.types import Product
-from tracking_numbers.types import SerialNumber
-from tracking_numbers.types import Spec
-from tracking_numbers.types import TrackingNumber
-from tracking_numbers.types import ValidationError
-from tracking_numbers.value_matcher import ValueMatcher
+from .checksum_validator import ChecksumValidator
+from .compat import parse_regex
+from .repr import repr_with_args
+from .serial_number import DefaultSerialNumberParser, SerialNumberParser, UPSSerialNumberParser
+from .types import Courier, Info, Product, SerialNumber, Spec, TrackingNumber, ValidationError
+from .value_matcher import ValueMatcher
 
 MatchData = Dict[str, str]
 
@@ -37,9 +26,7 @@ class Additional:
         for value_matcher_spec in spec["lookup"]:
             # Create a copy of the value_matcher_spec without the 'match' and 'matches_regex' keys
             info = {
-                k: value_matcher_spec[k]
-                for k in set(list(value_matcher_spec.keys()))
-                - {"matches", "matches_regex"}
+                k: value_matcher_spec[k] for k in set(list(value_matcher_spec.keys())) - {"matches", "matches_regex"}
             }
 
             value_matchers.append((ValueMatcher.from_spec(value_matcher_spec), info))
@@ -139,9 +126,7 @@ class TrackingNumberDefinition:
 
         validation_spec = tn_spec["validation"]
         serial_number_parser = (
-            UPSSerialNumberParser()
-            if courier.code == "ups"
-            else DefaultSerialNumberParser.from_spec(validation_spec)
+            UPSSerialNumberParser() if courier.code == "ups" else DefaultSerialNumberParser.from_spec(validation_spec)
         )
 
         # Additional validation that is required

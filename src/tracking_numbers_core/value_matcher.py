@@ -1,10 +1,9 @@
 import re
-from abc import ABCMeta
-from abc import abstractmethod
+from abc import ABCMeta, abstractmethod
 from re import Pattern
 
-from tracking_numbers.helpers.repr import repr_with_args
-from tracking_numbers.types import Spec
+from .repr import repr_with_args
+from .types import Spec
 
 
 class ValueMatcher(metaclass=ABCMeta):

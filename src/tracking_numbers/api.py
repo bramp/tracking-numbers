@@ -1,17 +1,9 @@
-import os
-from typing import List
-from typing import Optional
+from typing import List, Optional
 
-from tracking_numbers.definition import TrackingNumberDefinition
-from tracking_numbers.types import TrackingNumber
+from tracking_numbers_core.definition import TrackingNumberDefinition
+from tracking_numbers_core.types import TrackingNumber
 
-if not os.environ.get("CODE_GENERATING"):
-    from tracking_numbers._generated import DEFINITIONS
-else:
-    # When running codegen, it's very possible that the items in
-    # DEFINITIONS are out of date / can't be successfully constructed
-    # so we use an empty list so that codegen can still import utils
-    DEFINITIONS = []
+from tracking_numbers._generated import DEFINITIONS
 
 
 def get_tracking_number(number: str, validate=True) -> Optional[TrackingNumber]:
@@ -26,8 +18,9 @@ def get_tracking_number(number: str, validate=True) -> Optional[TrackingNumber]:
         Optional[TrackingNumber]: The matching TrackingNumber, or None if no match is found.
 
     """
+    normalized = number.strip().upper()
     for tn_definition in DEFINITIONS:
-        tracking_number = tn_definition.test(number)
+        tracking_number = tn_definition.test(normalized)
         if tracking_number and (not validate or tracking_number.valid):
             return tracking_number
 
@@ -36,9 +29,10 @@ def get_tracking_number(number: str, validate=True) -> Optional[TrackingNumber]:
 
 def possible_tracking_number(number: str) -> List[TrackingNumber]:
     """Returns a list of TrackingNumbers that match the given number."""
+    normalized = number.strip().upper()
     possible_numbers = []
     for tn_definition in DEFINITIONS:
-        tracking_number = tn_definition.test(number)
+        tracking_number = tn_definition.test(normalized)
         if tracking_number:
             possible_numbers.append(tracking_number)
 

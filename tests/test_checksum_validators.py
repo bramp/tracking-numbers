@@ -1,14 +1,8 @@
 from typing import Dict
 
 import pytest
-
-from tracking_numbers.checksum_validator import Luhn
-from tracking_numbers.checksum_validator import Mod10
-from tracking_numbers.checksum_validator import Mod7
-from tracking_numbers.checksum_validator import Mod_37_36
-from tracking_numbers.checksum_validator import S10
-from tracking_numbers.checksum_validator import SumProductWithWeightsAndModulo
-from tracking_numbers.serial_number import DefaultSerialNumberParser
+from tracking_numbers_core.checksum_validator import S10, Luhn, Mod7, Mod10, Mod_37_36, SumProductWithWeightsAndModulo
+from tracking_numbers_core.serial_number import DefaultSerialNumberParser
 
 serials_and_checks = [
     (

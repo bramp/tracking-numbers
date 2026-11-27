@@ -1,8 +1,8 @@
 import json
 import os
 
-from tracking_numbers.definition import TrackingNumberDefinition
-from tracking_numbers.types import Courier
+from tracking_numbers_core.definition import TrackingNumberDefinition
+from tracking_numbers_core.types import Courier
 
 # Load the S10 tracking number spec from the JSON file
 spec_path = os.path.join(os.path.dirname(__file__), "fixtures/example_s10.json")

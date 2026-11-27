@@ -1,12 +1,8 @@
-from abc import ABCMeta
-from abc import abstractmethod
-from typing import List
-from typing import Optional
+from abc import ABCMeta, abstractmethod
+from typing import List, Optional
 
-from tracking_numbers.helpers.repr import repr_with_args
-from tracking_numbers.types import SerialNumber
-from tracking_numbers.types import Spec
-from tracking_numbers.types import to_int
+from .repr import repr_with_args
+from .types import SerialNumber, Spec, to_int
 
 
 class ChecksumValidator(metaclass=ABCMeta):

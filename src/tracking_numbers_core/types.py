@@ -1,9 +1,5 @@
 from dataclasses import dataclass
-from typing import Any
-from typing import Dict
-from typing import List
-from typing import Optional
-from typing import Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 Info = Dict[str, Any]
 Spec = Dict[str, Any]

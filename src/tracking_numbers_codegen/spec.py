@@ -2,19 +2,17 @@ import json
 import os.path
 from collections.abc import Iterator
 from os import listdir
-from typing import List
-from typing import Tuple
+from typing import List, Tuple
 
-from tracking_numbers.definition import TrackingNumberDefinition
-from tracking_numbers.types import Courier
-from tracking_numbers.types import Spec
+from tracking_numbers_core.definition import TrackingNumberDefinition
+from tracking_numbers_core.types import Courier, Spec
 
-DEFAULT_BASE_DIR = "tracking_number_data/couriers"
+DEFAULT_COURIER_DIR = "tracking-numbers/tracking_number_data/couriers"
 
 TestCase = Tuple[TrackingNumberDefinition, str, bool]
 
 
-def iter_courier_specs(base_dir: str = DEFAULT_BASE_DIR) -> Iterator[Spec]:
+def iter_courier_specs(base_dir: str) -> Iterator[Spec]:
     for filename in listdir(base_dir):
         path = os.path.join(base_dir, filename)
         with open(path) as f:

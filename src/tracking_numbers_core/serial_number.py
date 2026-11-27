@@ -1,13 +1,11 @@
-from abc import ABCMeta
-from abc import abstractmethod
+from abc import ABCMeta, abstractmethod
 from dataclasses import dataclass
 from re import Pattern
 from typing import Optional
 
-from tracking_numbers.compat import pcre_to_python_re
-from tracking_numbers.helpers.repr import repr_with_args
-from tracking_numbers.types import SerialNumber
-from tracking_numbers.types import Spec
+from .compat import pcre_to_python_re
+from .repr import repr_with_args
+from .types import SerialNumber, Spec
 
 
 @dataclass
@@ -16,11 +14,7 @@ class PrependIf:
     content: str
 
     def apply(self, serial_number: str) -> str:
-        return (
-            self.content + serial_number
-            if self.matches_regex.match(serial_number)
-            else serial_number
-        )
+        return self.content + serial_number if self.matches_regex.match(serial_number) else serial_number
 
 
 class SerialNumberParser(metaclass=ABCMeta):
