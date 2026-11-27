@@ -1,5 +1,5 @@
-from typing import List
-
 from tracking_numbers_core.definition import TrackingNumberDefinition
 
-DEFINITIONS: List[TrackingNumberDefinition]
+TRACKING_NUMBER_DATA_VERSION: str
+TRACKING_NUMBER_DATA_COMMIT: str
+DEFINITIONS: list[TrackingNumberDefinition]
