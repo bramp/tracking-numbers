@@ -1,20 +1,65 @@
 [build-system]
-requires = ["poetry-core>=1.0.0"]
-build-backend = "poetry.core.masonry.api"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
 
-[tool.poetry]
+[project]
 name = "tracking-numbers"
-version = "0.1.9"
-description = "Parse tracking numbers from couriers with no external dependencies"
-authors = ["Jonathan Como <public@jcomo.me>"]
-license = "MIT"
+version = "0.2.0"
+description = "Parse, validate, and scan shipping tracking numbers from couriers with zero runtime dependencies (fork of jcomo/tracking-numbers)"
 readme = "README.md"
-repository = "https://github.com/jcomo/tracking-numbers"
+license = { text = "MIT" }
+requires-python = ">=3.12"
+authors = [
+  { name = "Jonathan Como", email = "public@jcomo.me" },
+  { name = "Andrew Brampton", email = "github@bramp.net" },
+]
 keywords = ["tracking", "tracking numbers", "courier", "shipping"]
+dependencies = []
 
-[tool.poetry.dependencies]
-python = "^3.9"
+[project.urls]
+Homepage = "https://github.com/bramp/tracking-numbers"
+Repository = "https://github.com/bramp/tracking-numbers"
+Upstream = "https://github.com/jcomo/tracking-numbers"
+Data = "https://github.com/jkeen/tracking_number_data"
 
-[tool.poetry.dev-dependencies]
-pytest = "^5.2"
-pre-commit = "^2.20.0"
+[dependency-groups]
+dev = [
+  "pyright>=1.1.400",
+  "pytest>=8.3.0",
+  "ruff>=0.9.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = [
+  "src/tracking_numbers",
+  "src/tracking_numbers_core",
+  "src/tracking_numbers_codegen",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["src", "tests"]
+pythonpath = ["src"]
+python_files = ["*_test.py", "test_*.py"]
+
+[tool.pyright]
+pythonVersion = "3.12"
+extraPaths = ["src"]
+include = ["src", "tests"]
+exclude = [
+  "**/build/*",
+  "**/__pycache__",
+  ".venv",
+  "src/tracking_numbers/_generated.py",
+  "tracking_number_data",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = [
+  "src/tracking_numbers/_generated.py",
+  "tracking_number_data",
+]
+
+[tool.ruff.lint]
+extend-select = ["I"]
