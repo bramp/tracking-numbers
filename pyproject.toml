@@ -26,6 +26,7 @@ Data = "https://github.com/jkeen/tracking_number_data"
 dev = [
   "pyright>=1.1.400",
   "pytest>=8.3.0",
+  "pytest-cov>=6.0.0",
   "ruff>=0.9.0",
 ]
 
@@ -40,6 +41,15 @@ packages = [
 testpaths = ["src", "tests"]
 pythonpath = ["src"]
 python_files = ["*_test.py", "test_*.py"]
+
+[tool.coverage.run]
+branch = true
+source = ["src/tracking_numbers", "src/tracking_numbers_core", "src/tracking_numbers_codegen"]
+omit = ["**/*_test.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
 
 [tool.pyright]
 pythonVersion = "3.12"
