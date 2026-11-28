@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import random
+import string
 from dataclasses import dataclass
 from re import Match, Pattern
 
@@ -268,6 +270,120 @@ class TrackingNumberDefinition:
             if parsed is not None:
                 results.append(parsed)
         return results
+
+    def _mutable_serial_positions(self, base: str, match: Match[str]) -> list[int]:
+        """Returns indices inside `SerialNumber` that can be freely randomized without breaking format rules."""
+        if "SerialNumber" not in match.re.groupindex:
+            return []
+
+        serial_start, serial_end = match.span("SerialNumber")
+        if serial_start < 0:
+            return []
+
+        # Preserve spans used by lookup tables (`additional`) and fixed application identifiers
+        locked_groups = {addition.regex_group_name for addition in self.additional} | {"ApplicationIdentifier"}
+        locked_indices: set[int] = set()
+        for group_name in locked_groups:
+            if group_name in match.re.groupindex:
+                g_start, g_end = match.span(group_name)
+                if g_start >= 0:
+                    locked_indices.update(range(g_start, g_end))
+
+        mutable: list[int] = []
+        for idx in range(serial_start, serial_end):
+            if idx in locked_indices:
+                continue
+            ch = base[idx]
+            if ch.isdigit():
+                probes = ("0", "9")
+            elif ch.isalpha():
+                probes = ("A", "Z")
+            else:
+                continue
+
+            if all(
+                (probe_match := self.number_regex.fullmatch(base[:idx] + probe + base[idx + 1 :])) is not None
+                and probe_match.span("SerialNumber") == (serial_start, serial_end)
+                for probe in probes
+            ):
+                mutable.append(idx)
+
+        return mutable
+
+    def generate(
+        self,
+        *,
+        rng: random.Random | None = None,
+        template: str | None = None,
+    ) -> str:
+        """Generates a valid synthetic tracking number matching this definition.
+
+        Uses ``template`` (if supplied) or a valid entry from ``example_numbers`` as the
+        structural blueprint, randomizes unconstrained characters within ``SerialNumber``
+        using ``rng``, recomputes ``CheckDigit`` when a checksum validator is present, and
+        validates the result with :meth:`test`.
+
+        Args:
+            rng: Optional :class:`random.Random` instance for deterministic generation.
+            template: Optional valid tracking number matching this definition to use as
+                the structural template (preserving its length and fixed fields).
+
+        Returns:
+            A valid tracking number string for this definition.
+
+        Raises:
+            ValueError: If ``template`` does not match this definition or no
+                ``example_numbers`` are available.
+            RuntimeError: If a valid tracking number could not be synthesized.
+        """
+        generator = rng if rng is not None else random.Random()
+
+        if template is not None:
+            base = _remove_whitespace(template).upper()
+            match = self.number_regex.fullmatch(base)
+            if match is None:
+                raise ValueError(f"Template {template!r} does not match definition {self.product.name!r}")
+        else:
+            if not self.example_numbers:
+                raise ValueError(f"No example_numbers available for definition {self.product.name!r}")
+            base = _remove_whitespace(generator.choice(self.example_numbers)).upper()
+            match = self.number_regex.fullmatch(base)
+            if match is None:
+                raise RuntimeError(f"Example number {base!r} does not match definition {self.product.name!r}")
+
+        mutable_positions = self._mutable_serial_positions(base, match)
+        serial_start, serial_end = match.span("SerialNumber")
+        has_check_digit = self.checksum_validator is not None and "CheckDigit" in match.re.groupindex
+        check_start, check_end = match.span("CheckDigit") if has_check_digit else (-1, -1)
+
+        for _ in range(64):
+            chars = list(base)
+            for idx in mutable_positions:
+                if base[idx].isdigit():
+                    chars[idx] = generator.choice(string.digits)
+                else:
+                    chars[idx] = generator.choice(string.ascii_uppercase)
+
+            if self.checksum_validator is not None and has_check_digit and check_start >= 0:
+                serial_raw = _remove_whitespace("".join(chars[serial_start:serial_end]))
+                parsed_serial = self.serial_number_parser.parse(serial_raw)
+                try:
+                    check_digit = self.checksum_validator.compute_check_digit(parsed_serial)
+                except (ValueError, TypeError):
+                    continue
+                if len(check_digit) != (check_end - check_start):
+                    continue
+                chars[check_start:check_end] = list(check_digit)
+
+            candidate = "".join(chars)
+            if mutable_positions and candidate == base:
+                continue
+
+            parsed = self.test(candidate)
+            if parsed is not None and parsed.valid:
+                return candidate
+
+        raise RuntimeError(f"Failed to generate a valid tracking number for {self.product.name!r}")
 
     def _get_serial_number(self, match_data: MatchData) -> SerialNumber | None:
         raw_serial_number = match_data.get("SerialNumber")

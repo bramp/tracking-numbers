@@ -113,13 +113,25 @@ valid_matches = search_tracking_numbers(text, mode="valid")  # [UPS, Amazon]
 ### `get_definition(product_name)`
 
 Given a product name or spec `id` (case-insensitive), returns the associated `TrackingNumberDefinition`.
-You can call `definition.test(number)` to parse a single number or `definition.search(text)` to scan a block of text for that specific product.
+You can call `definition.test(number)` to parse a single number, `definition.search(text)` to scan a block of text for that specific product, or `definition.generate(rng=..., template=...)` to synthesize a valid tracking number.
 
 ```python
 from tracking_numbers import get_definition
 
 ups_definition = get_definition("UPS")
 tracking_number = ups_definition.test("1ZY0X1930320121606")
+```
+
+### `generate_tracking_number(product_name, *, rng=None, template=None)`
+
+Synthesizes a valid tracking number (including recomputed check digit) for the given courier product name or spec `id`.
+Pass a seeded `random.Random` instance via `rng` for deterministic output, and optionally `template` to preserve a specific length or fixed fields (such as service type):
+
+```python
+import random
+from tracking_numbers import generate_tracking_number
+
+fake_ups = generate_tracking_number("UPS", rng=random.Random(42))
 ```
 
 ### Additional Metadata (`courier_info` & `service_type`)
@@ -210,6 +222,8 @@ Compared to upstream [`jcomo/tracking-numbers`](https://github.com/jcomo/trackin
   - `get_tracking_number(number, validate=True)` supports `validate=False` for structural matches and normalizes input (`.strip().upper()`, case-insensitive matching)
   - `possible_tracking_number(number)` returns all matching definitions (valid or invalid) for disambiguation or debugging
   - `get_definition(product_name_or_id)` matches by product name or `id` (case-insensitive)
+  - `generate_tracking_number(product_name, *, rng=None, template=None)` and `TrackingNumberDefinition.generate(...)` synthesize format-preserving, checksum-valid tracking numbers for any courier definition
+  - `ChecksumValidator.compute_check_digit(serial_number)` exposes public check-digit computation
   - `TRACKING_NUMBER_DATA_VERSION` and `TRACKING_NUMBER_DATA_COMMIT` constants
 - **CLI tool (`tracking_cli.py`)**:
   - `debug <tracking_number>` tests a number against all courier specs and prints match details, validation errors, and expected check digits

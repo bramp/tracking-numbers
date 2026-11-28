@@ -21,6 +21,10 @@ class ChecksumValidator(metaclass=ABCMeta):
         """
         raise NotImplementedError
 
+    def compute_check_digit(self, serial_number: SerialNumber) -> str:
+        """Compute the expected check digit string for the given serial number."""
+        return str(self._check_digit(serial_number))
+
     def passes(self, serial_number: SerialNumber, check_digit: str) -> bool:
         """Check if the serial number passes the checksum validation."""
         try:

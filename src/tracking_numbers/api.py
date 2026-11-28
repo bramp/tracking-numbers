@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import random
 from typing import Literal
 
 from tracking_numbers._generated import (
@@ -123,11 +124,40 @@ def get_definition(product_name: str) -> TrackingNumberDefinition | None:
     return None
 
 
+def generate_tracking_number(
+    product_name: str,
+    *,
+    rng: random.Random | None = None,
+    template: str | None = None,
+) -> str:
+    """Generates a valid synthetic tracking number for the given courier product name or ID.
+
+    Args:
+        product_name: Courier product name or spec ``id`` (case-insensitive), as accepted
+            by :func:`get_definition`.
+        rng: Optional :class:`random.Random` instance for deterministic generation.
+        template: Optional valid tracking number matching the definition to use as the
+            structural template.
+
+    Returns:
+        A valid tracking number string for the requested product.
+
+    Raises:
+        ValueError: If ``product_name`` does not match any known definition or ``template``
+            does not match the definition.
+    """
+    definition = get_definition(product_name)
+    if definition is None:
+        raise ValueError(f"Unknown tracking number product: {product_name!r}")
+    return definition.generate(rng=rng, template=template)
+
+
 __all__ = [
     "DEFINITIONS",
     "TRACKING_NUMBER_DATA_COMMIT",
     "TRACKING_NUMBER_DATA_VERSION",
     "SearchMode",
+    "generate_tracking_number",
     "get_definition",
     "get_tracking_number",
     "possible_tracking_number",

@@ -88,7 +88,7 @@ def debug_main(args: argparse.Namespace) -> int:
                     print(f"Checksum errors found: {checksum_errors}")
                     if definition.checksum_validator and result.serial_number:
                         print(
-                            f"Expected check digit: {definition.checksum_validator._check_digit(result.serial_number)}",
+                            f"Expected check digit: {definition.checksum_validator.compute_check_digit(result.serial_number)}",
                         )
 
     if not found:
