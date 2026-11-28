@@ -66,6 +66,7 @@ class TrackingNumberDefinition:
         additional: List of additional information extractors.
         additional_validator: Validator for additional extracted information.
         checksum_validator: Validator for the tracking number's checksum digit.
+        example_numbers: Valid example tracking numbers from the courier specification.
 
     """
 
@@ -77,6 +78,7 @@ class TrackingNumberDefinition:
     additional: list[Additional]
     additional_validator: AdditionalValidator | None
     checksum_validator: ChecksumValidator | None
+    example_numbers: tuple[str, ...]
     _search_regex: Pattern[str] | None
 
     def __init__(
@@ -89,6 +91,7 @@ class TrackingNumberDefinition:
         additional: list[Additional],
         additional_validator: AdditionalValidator | None,
         checksum_validator: ChecksumValidator | None,
+        example_numbers: tuple[str, ...] = (),
     ):
         self.courier = courier
         self.product = product
@@ -98,6 +101,7 @@ class TrackingNumberDefinition:
         self.additional = additional
         self.additional_validator = additional_validator
         self.checksum_validator = checksum_validator
+        self.example_numbers = tuple(example_numbers)
         self._search_regex = None
 
     def __repr__(self) -> str:
@@ -111,6 +115,7 @@ class TrackingNumberDefinition:
             additional=self.additional,
             additional_validator=self.additional_validator,
             checksum_validator=self.checksum_validator,
+            example_numbers=self.example_numbers,
         )
 
     @property
@@ -146,6 +151,16 @@ class TrackingNumberDefinition:
         additional_validation_spec = validation_spec.get("additional")
         additional_validator = AdditionalValidator.from_spec(additional_validation_spec)
 
+        # Valid example tracking numbers from the courier spec (whitespace-stripped & deduplicated)
+        raw_valid = (tn_spec.get("test_numbers") or {}).get("valid", [])
+        example_numbers: list[str] = []
+        seen_examples: set[str] = set()
+        for raw_num in raw_valid:
+            compact = _remove_whitespace(str(raw_num))
+            if compact and compact not in seen_examples:
+                seen_examples.add(compact)
+                example_numbers.append(compact)
+
         return TrackingNumberDefinition(
             courier=courier,
             product=product,
@@ -155,6 +170,7 @@ class TrackingNumberDefinition:
             additional=additional,
             additional_validator=additional_validator,
             checksum_validator=ChecksumValidator.from_spec(validation_spec),
+            example_numbers=tuple(example_numbers),
         )
 
     def _compute_confidence(

@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 
+from tracking_numbers._generated import DEFINITIONS
 from tracking_numbers_codegen.main import generate
 from tracking_numbers_codegen.spec import DEFAULT_COURIER_DIR
 
@@ -47,3 +48,12 @@ def test_generate_is_deterministic_across_hash_seeds():
         outputs.append(proc.stdout)
 
     assert outputs[0] == outputs[1]
+
+
+def test_generated_definitions_include_valid_example_numbers():
+    assert len(DEFINITIONS) > 0
+    for definition in DEFINITIONS:
+        assert len(definition.example_numbers) > 0, f"{definition.product.name} missing example_numbers"
+        for example in definition.example_numbers:
+            parsed = definition.test(example)
+            assert parsed is not None and parsed.valid, f"Invalid example {example!r} on {definition.product.name}"
