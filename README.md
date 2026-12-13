@@ -7,7 +7,8 @@ The definitions are code-generated from [`jkeen/tracking_number_data`](https://g
 
 ## Supported `tracking_number_data` Version
 
-- **Currently built from:** [`jkeen/tracking_number_data`](https://github.com/jkeen/tracking_number_data/) **`v2.0.0`** (commit `03af203`)
+- **Currently built from:** [`bramp/tracking_number_data`](https://github.com/bramp/tracking_number_data/) (fork of [`jkeen/tracking_number_data`](https://github.com/jkeen/tracking_number_data/) **`v2.0.0`**)
+- **Fork-first workflow:** For faster iteration, courier additions and fixes are landed in our `bramp/tracking_number_data` fork (`fork` remote) first so `tracking-numbers` can consume them immediately, while we also aim to submit clean cherry-picked PRs upstream to `jkeen/tracking_number_data` (`origin` remote).
 - **Runtime inspection:** `TRACKING_NUMBER_DATA_VERSION` and `TRACKING_NUMBER_DATA_COMMIT` are embedded during code generation and exported from `tracking_numbers`, or printed via `tracking_cli.py version`.
 
 ```python
