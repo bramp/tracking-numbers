@@ -78,3 +78,20 @@ def test_generate_tracking_number_top_level_api() -> None:
 
     with pytest.raises(ValueError, match="Unknown tracking number product"):
         generate_tracking_number("NonExistentCourier")
+
+
+def test_generate_evri_and_dpd_14_numeric() -> None:
+    evri_def = get_definition("Evri (16)")
+    assert evri_def is not None
+    evri_num = evri_def.generate(rng=random.Random(101))
+    evri_parsed = evri_def.test(evri_num)
+    assert evri_parsed is not None and evri_parsed.valid
+    assert evri_parsed.courier.code == "evri"
+
+    dpd_def = get_definition("DPD (14 numeric)")
+    assert dpd_def is not None
+    dpd_num = dpd_def.generate(rng=random.Random(102))
+    assert len(dpd_num) == 14 and dpd_num.isdigit()
+    dpd_parsed = dpd_def.test(dpd_num)
+    assert dpd_parsed is not None and dpd_parsed.valid
+    assert dpd_parsed.courier.code == "dpd"
