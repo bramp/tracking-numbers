@@ -197,3 +197,21 @@ def test_cli_scan_and_version(capsys: pytest.CaptureFixture[str]):
     rc = tracking_cli.main(["version"])
     assert rc == 0
     assert TRACKING_NUMBER_DATA_VERSION in capsys.readouterr().out
+
+
+def test_evri_and_dpd_14_numeric_detection():
+    evri = get_tracking_number("H03TCA0000000118")
+    assert evri is not None
+    assert evri.valid is True
+    assert evri.courier.code == "evri"
+    assert evri.product.name == "Evri (16)"
+    assert evri.confidence is Confidence.MEDIUM
+
+    matches = possible_tracking_number("15504366056765")
+    by_courier = {m.courier.code: m for m in matches}
+    assert "dpd" in by_courier
+    assert "dhl" in by_courier
+    dpd = by_courier["dpd"]
+    assert dpd.valid is True
+    assert dpd.product.name == "DPD (14 numeric)"
+    assert dpd.confidence is Confidence.LOW
